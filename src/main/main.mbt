@@ -37,25 +37,6 @@ pub async fn load_initial_content(path : String?) -> String {
   }
 }
 
-///| Escape content for embedding in a JavaScript single-quoted string literal.
-///  Single-quote context: `\`, `'`, newlines, NUL chars require escaping.
-///  Backtick and `$` are NOT special in single-quoted JS strings.
-///  NUL bytes are removed to prevent C-layer string truncation via FFI.
-fn escape_for_js(s : String) -> String {
-  let buf = StringBuilder::new(size_hint=s.length())
-  for ch in s {
-    match ch {
-      '\\' => buf.write_string("\\\\")
-      '\'' => buf.write_string("\\'")
-      '\n' => buf.write_string("\\n")
-      '\r' => buf.write_string("\\r")
-      '\t' => buf.write_string("\\t")
-      '\u0000' => ()
-      _ => buf.write_char(ch)
-    }
-  }
-  buf.to_string()
-}
 
 ///| Returns the embedded HTML for the WebView (minimal 2-pane editor + preview).
 ///
@@ -110,8 +91,8 @@ async fn main {
   let w = @ffi.create_webview(false)
   @ffi.set_html(w, web_html())
   if initial_content != "" {
-    let escaped = escape_for_js(initial_content)
-    @ffi.eval_js(w, "window.setInitialContent('\{escaped}')")
+    let json_str = initial_content.to_json().stringify()
+    @ffi.eval_js(w, "window.setInitialContent(\{json_str})")
   }
   @ffi.run(w)
 }
