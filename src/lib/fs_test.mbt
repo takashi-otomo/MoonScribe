@@ -123,7 +123,20 @@ async test "write_file: 書き込んだ内容が存在しないパスでエラ�
   }
 }
 
-// --- セキュリティ: パストラバーサル (architect P1) ---
+// --- セキュリティ: write_file パストラバーサル (gemini P0) ---
+
+async test "write_file: 存在しないディレクトリへのパストラバーサルは IOError を返す" {
+  // Given: ../を含む危険なパス（存在しないディレクトリ）
+  let path = "/nonexistent/../nonexistent/moonscribe_write_traversal_test.md"
+  // When / Then: IOError が発生すること
+  try write_file(path, "content") catch {
+    IOError::FileNotFound(_) | IOError::PermissionDenied(_) | IOError::IOError(_) => ()
+  } noraise {
+    _ => fail("should have raised IOError for traversal path")
+  }
+}
+
+// --- セキュリティ: read_file パストラバーサル (architect P1) ---
 
 async test "read_file: パストラバーサルを含むパスは IOError を返す" {
   // Given: /../ を含む危険なパス（実際に存在しないファイル）

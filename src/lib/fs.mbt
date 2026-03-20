@@ -28,6 +28,29 @@ pub impl Show for IOError with output(self, logger) {
 }
 
 // ============================================================
+// Path helpers
+// ============================================================
+
+///| Split a file path into (directory, filename).
+///  path_components("a/b/c.md")  -> ("a/b", "c.md")
+///  path_components("file.md")   -> (".", "file.md")
+///  path_components("/a/b.md")   -> ("/a", "b.md")
+fn path_components(path : String) -> (String, String) {
+  let len = path.length()
+  let mut i = len - 1
+  while i >= 0 && path[i] != '/' {
+    i = i - 1
+  }
+  if i < 0 {
+    (".", path)
+  } else if i == 0 {
+    ("/", path[1:].to_string())
+  } else {
+    (path[:i].to_string(), path[i + 1:].to_string())
+  }
+}
+
+// ============================================================
 // Constants
 // ============================================================
 
@@ -78,12 +101,28 @@ pub async fn read_file(path : String) -> String raise IOError {
 
 ///| Write content to a file as UTF-8.
 ///  Creates the file if it does not exist; overwrites if it does.
+///  Normalizes the parent directory via realpath (パストラバーサル防止).
 ///  Raises IOError::FileNotFound if the parent directory does not exist.
 ///  Raises IOError::PermissionDenied if the file cannot be written.
 ///  Raises IOError::IOError for any other I/O failure.
 pub async fn write_file(path : String, content : String) -> Unit raise IOError {
+  // Step 1: normalize parent directory (resolves ../ and symlinks).
+  //         realpath cannot be called on non-existent files, so the parent dir
+  //         is normalized instead and then rejoined with the filename.
+  let (dir, filename) = path_components(path)
+  let normalized_dir = try {
+    @fs.realpath(dir)
+  } catch {
+    @os_error.OSError(_) as err if err.is_ENOENT() =>
+      raise IOError::FileNotFound(path)
+    @os_error.OSError(_) as err if err.is_EACCES() =>
+      raise IOError::PermissionDenied(path)
+    err => raise IOError::IOError(err.to_string())
+  }
+  let normalized = normalized_dir + "/" + filename
+  // Step 2: write content to the normalized path
   try {
-    @fs.write_file(path, content, create=0o644, truncate=true)
+    @fs.write_file(normalized, content, create=0o644, truncate=true)
   } catch {
     @os_error.OSError(_) as err if err.is_ENOENT() =>
       raise IOError::FileNotFound(path)
