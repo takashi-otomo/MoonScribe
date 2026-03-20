@@ -69,6 +69,32 @@ async test "write_file: 日本語・特殊文字を含む内容を書き込め�
   assert_eq(read_back, content)
 }
 
+// --- 正常系: 空ファイル (QA P0) ---
+
+async test "read_file: 空ファイルを読み込むと空文字列を返す" {
+  // Given
+  let path = "_build/fs_test_empty.md"
+  @fs.write_file(path, "", create=0o644, truncate=true)
+  // When
+  let content = read_file(path)
+  // Then
+  try @fs.remove(path) catch { _ => () }
+  assert_eq(content, "")
+}
+
+// --- 異常系: ディレクトリパス (QA P0) ---
+
+async test "read_file: ディレクトリパスを渡すとエラーを返す" {
+  // Given: _build はディレクトリ
+  let path = "_build"
+  // When / Then
+  try read_file(path) catch {
+    IOError::FileNotFound(_) | IOError::PermissionDenied(_) | IOError::IOError(_) => ()
+  } noraise {
+    _ => fail("should have raised IOError for directory path")
+  }
+}
+
 // --- 異常系: 存在しないファイル ---
 
 async test "read_file: 存在しないパスは FileNotFound エラーを返す" {

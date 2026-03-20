@@ -2,7 +2,8 @@
   "name": "lib",
   "import": [
     "moonbitlang/async/fs",
-    "moonbitlang/async/os_error"
+    "moonbitlang/async/os_error",
+    "moonbitlang/core/encoding/utf8"
   ],
   "test-import": [
     "moonbitlang/async"
