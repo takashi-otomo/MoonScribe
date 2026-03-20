@@ -1,0 +1,29 @@
+# MoonBit build artifacts
+target/
+_build/
+
+# MoonBit package cache
+.mooncakes/
+
+# MoonBit coverage
+moonbit-coverage-*.txt
+_coverage/
+bisect.coverage
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+
+# AI / agent tools
+.ai/
+.auto-coder/
+.moonagent/
+
+# Node.js (web/ frontend)
+node_modules/
+
+# IDE
+.idea/
+.vscode/

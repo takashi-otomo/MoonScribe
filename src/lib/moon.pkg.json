@@ -1,0 +1,9 @@
+{
+  "name": "lib",
+  "import": [],
+  "link": {
+    "native": {
+      "output": "lib.o"
+    }
+  }
+}

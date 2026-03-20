@@ -1,0 +1,9 @@
+{
+  "name": "ffi",
+  "import": [],
+  "link": {
+    "native": {
+      "output": "ffi.o"
+    }
+  }
+}
