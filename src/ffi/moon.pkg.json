@@ -1,6 +1,8 @@
 {
   "name": "ffi",
-  "import": [],
+  "import": [
+    "moonbitlang/core/encoding/utf8"
+  ],
   "link": {
     "native": {
       "output": "ffi.o"
