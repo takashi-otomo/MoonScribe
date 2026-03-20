@@ -35,7 +35,14 @@ pub impl Show for IOError with output(self, logger) {
 ///  path_components("a/b/c.md")  -> ("a/b", "c.md")
 ///  path_components("file.md")   -> (".", "file.md")
 ///  path_components("/a/b.md")   -> ("/a", "b.md")
+///  path_components("a/b/")      -> ("a/b", "") -- note: trailing slash stripped first
 fn path_components(path : String) -> (String, String) {
+  // Strip trailing slash ("a/b/" → "a/b") to avoid empty filename
+  let path = if path.length() > 1 && path[path.length() - 1] == '/' {
+    path[:path.length() - 1].to_string()
+  } else {
+    path
+  }
   let len = path.length()
   let mut i = len - 1
   while i >= 0 && path[i] != '/' {

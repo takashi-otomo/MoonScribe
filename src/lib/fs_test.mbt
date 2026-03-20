@@ -87,9 +87,10 @@ async test "read_file: 空ファイルを読み込むと空文字列を返す" {
 async test "read_file: ディレクトリパスを渡すとエラーを返す" {
   // Given: _build はディレクトリ
   let path = "_build"
-  // When / Then
+  // When / Then: ディレクトリ読み取りは OS が EISDIR を返すため IOError::IOError になる
   try read_file(path) catch {
-    IOError::FileNotFound(_) | IOError::PermissionDenied(_) | IOError::IOError(_) => ()
+    IOError::IOError(_) => ()
+    err => fail("expected IOError::IOError for directory path, got: \{err}")
   } noraise {
     _ => fail("should have raised IOError for directory path")
   }
@@ -114,10 +115,10 @@ async test "read_file: 存在しないパスは FileNotFound エラーを返す"
 async test "write_file: 書き込んだ内容が存在しないパスでエラーになる" {
   // Given: 存在しないディレクトリへの書き込みはエラー
   let path = "/nonexistent_dir/moonscribe_test.md"
-  // When / Then
+  // When / Then: 親ディレクトリが存在しないため realpath が ENOENT → FileNotFound
   try write_file(path, "content") catch {
-    IOError::FileNotFound(_) | IOError::IOError(_) => ()
-    err => fail("unexpected error type: \{err}")
+    IOError::FileNotFound(_) => ()
+    err => fail("expected FileNotFound, got: \{err}")
   } noraise {
     _ => fail("should have raised IOError")
   }
@@ -125,26 +126,28 @@ async test "write_file: 書き込んだ内容が存在しないパスでエラ�
 
 // --- セキュリティ: write_file パストラバーサル (gemini P0) ---
 
-async test "write_file: 存在しないディレクトリへのパストラバーサルは IOError を返す" {
+async test "write_file: 存在しないディレクトリへのパストラバーサルは FileNotFound を返す" {
   // Given: ../を含む危険なパス（存在しないディレクトリ）
   let path = "/nonexistent/../nonexistent/moonscribe_write_traversal_test.md"
-  // When / Then: IOError が発生すること
+  // When / Then: 親ディレクトリが存在しないため realpath が ENOENT → FileNotFound
   try write_file(path, "content") catch {
-    IOError::FileNotFound(_) | IOError::PermissionDenied(_) | IOError::IOError(_) => ()
+    IOError::FileNotFound(_) => ()
+    err => fail("expected FileNotFound, got: \{err}")
   } noraise {
-    _ => fail("should have raised IOError for traversal path")
+    _ => fail("should have raised FileNotFound for traversal path")
   }
 }
 
 // --- セキュリティ: read_file パストラバーサル (architect P1) ---
 
-async test "read_file: パストラバーサルを含むパスは IOError を返す" {
+async test "read_file: パストラバーサルを含むパスは FileNotFound を返す" {
   // Given: /../ を含む危険なパス（実際に存在しないファイル）
   let path = "/nonexistent/../nonexistent/moonscribe_traversal_test.md"
-  // When / Then: IOError が発生すること
+  // When / Then: realpath が ENOENT を返すため FileNotFound
   try read_file(path) catch {
-    IOError::FileNotFound(_) | IOError::PermissionDenied(_) | IOError::IOError(_) => ()
+    IOError::FileNotFound(_) => ()
+    err => fail("expected FileNotFound, got: \{err}")
   } noraise {
-    _ => fail("should have raised IOError for nonexistent path")
+    _ => fail("should have raised FileNotFound for nonexistent path")
   }
 }
