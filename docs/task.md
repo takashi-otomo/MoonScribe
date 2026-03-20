@@ -5,8 +5,8 @@
 - [x] `docs/` ディレクトリの整備。
 
 ## 2. コアロジックの実装
-- [ ] **Markdown 解析:** `@mizchi/markdown` を用いた解析機能の実装。
-- [ ] **ファイル操作:** `moonbitlang/async/fs` を用いたネイティブ I/O の実装。
+- [x] **Markdown 解析:** `@mizchi/markdown` を用いた解析機能の実装。
+- [x] **ファイル操作:** `moonbitlang/async/fs` を用いたネイティブ I/O の実装。
 
 ## 3. 引数起動と WebView 統合
 - [ ] **引数パース:** 起動時の `sys.args()` を取得し、ファイルパスを取得するロジックの実装。
