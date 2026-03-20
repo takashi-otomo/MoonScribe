@@ -1,6 +1,12 @@
 {
   "name": "lib",
-  "import": [],
+  "import": [
+    "moonbitlang/async/fs",
+    "moonbitlang/async/os_error"
+  ],
+  "test-import": [
+    "moonbitlang/async"
+  ],
   "link": {
     "native": {
       "output": "lib.o"

@@ -1,7 +1,4 @@
 {
-  "import": [
-    "moon-scribe/src/lib",
-    "moon-scribe/src/ffi"
-  ],
+  "import": [],
   "is-main": true
 }
