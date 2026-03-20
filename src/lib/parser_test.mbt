@@ -327,6 +327,58 @@ test "parse_markdown: 複数のチェックボックス項目を変換する" {
   assert_eq(result.contains("checked"), true)
 }
 
+// --- セキュリティ: XSS 対策 ---
+
+test "parse_markdown: javascript: URL をリンクに使えない" {
+  // Given
+  let input = "[click](javascript:alert(1))"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("javascript:"), false)
+  assert_eq(result.contains("href=\"#\""), true)
+}
+
+test "parse_markdown: data: URL を画像に使えない" {
+  // Given
+  let input = "![img](data:image/png;base64,abc)"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("data:"), false)
+  assert_eq(result.contains("src=\"#\""), true)
+}
+
+test "parse_markdown: 段落内の <script> タグがエスケープされる" {
+  // Given
+  let input = "<script>alert(1)</script>"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("<script>"), false)
+  assert_eq(result.contains("&lt;script&gt;"), true)
+}
+
+test "parse_markdown: 画像 alt 属性内の引用符がエスケープされる" {
+  // Given
+  let input = "![say \"hello\"](img.png)"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("\"hello\""), false)
+  assert_eq(result.contains("&quot;"), true)
+}
+
+test "parse_markdown: コードブロック内の HTML タグがエスケープされる" {
+  // Given
+  let input = "```\n<div>hello</div>\n```"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("<div>"), false)
+  assert_eq(result.contains("&lt;div&gt;"), true)
+}
+
 // --- エッジケース ---
 
 test "parse_markdown: 空文字列を渡すと空文字列を返す" {

@@ -8,6 +8,73 @@
 ///   Inline: bold (**), italic (*), inline code (`),
 ///           links ([text](url)), images (![alt](url))
 
+// ============================================================
+// Security helpers
+// ============================================================
+
+///| Escape a string for use as HTML text content (<, >, &).
+fn escape_html_content(text : String) -> String {
+  let len = text.length()
+  let mut result = ""
+  let mut i = 0
+  while i < len {
+    let ch = text[i]
+    if ch == '<' {
+      result = result + "&lt;"
+    } else if ch == '>' {
+      result = result + "&gt;"
+    } else if ch == '&' {
+      result = result + "&amp;"
+    } else {
+      result = result + text[i:i + 1].to_string()
+    }
+    i = i + 1
+  }
+  result
+}
+
+///| Escape a string for use inside a double-quoted HTML attribute value (<, >, &, ").
+fn escape_html_attr(text : String) -> String {
+  let len = text.length()
+  let mut result = ""
+  let mut i = 0
+  while i < len {
+    let ch = text[i]
+    if ch == '"' {
+      result = result + "&quot;"
+    } else if ch == '<' {
+      result = result + "&lt;"
+    } else if ch == '>' {
+      result = result + "&gt;"
+    } else if ch == '&' {
+      result = result + "&amp;"
+    } else {
+      result = result + text[i:i + 1].to_string()
+    }
+    i = i + 1
+  }
+  result
+}
+
+///| Returns true if the URL is safe to embed in href/src attributes.
+///  Blocks javascript:, data:, and vbscript: schemes.
+fn is_safe_url(url : String) -> Bool {
+  not(
+    url.has_prefix("javascript:") ||
+    url.has_prefix("Javascript:") ||
+    url.has_prefix("JAVASCRIPT:") ||
+    url.has_prefix("data:") ||
+    url.has_prefix("Data:") ||
+    url.has_prefix("DATA:") ||
+    url.has_prefix("vbscript:") ||
+    url.has_prefix("VBSCRIPT:")
+  )
+}
+
+// ============================================================
+// Block-level helpers
+// ============================================================
+
 ///| Split input string into lines on '\n'
 fn split_lines(input : String) -> Array[String] {
   let lines : Array[String] = []
@@ -44,119 +111,10 @@ fn heading_of(line : String) -> (Int, String)? {
   }
 }
 
-///| Process inline Markdown elements within a text span.
-///  Priority: inline-code > bold (**) > image (![]) > link ([]) > italic (*) > literal
-fn parse_inline(text : String) -> String {
-  let len = text.length()
-  let mut result = ""
-  let mut i = 0
-  while i < len {
-    // --- Inline code: `...` ---
-    if text[i] == '`' {
-      let code_start = i + 1
-      let mut j = code_start
-      while j < len && text[j] != '`' {
-        j = j + 1
-      }
-      if j < len {
-        result = result + "<code>" + text[code_start:j].to_string() + "</code>"
-        i = j + 1
-      } else {
-        result = result + "`"
-        i = i + 1
-      }
-    // --- Bold: **...** ---
-    } else if i + 1 < len && text[i] == '*' && text[i + 1] == '*' {
-      let bold_start = i + 2
-      let mut j = bold_start
-      while j + 1 < len && not(text[j] == '*' && text[j + 1] == '*') {
-        j = j + 1
-      }
-      if j + 1 < len {
-        result =
-          result +
-          "<strong>" +
-          parse_inline(text[bold_start:j].to_string()) +
-          "</strong>"
-        i = j + 2
-      } else {
-        result = result + "**"
-        i = i + 2
-      }
-    // --- Image: ![alt](url) ---
-    } else if i + 1 < len && text[i] == '!' && text[i + 1] == '[' {
-      let alt_start = i + 2
-      let mut j = alt_start
-      while j < len && text[j] != ']' {
-        j = j + 1
-      }
-      if j < len && j + 1 < len && text[j + 1] == '(' {
-        let alt = text[alt_start:j].to_string()
-        let url_start = j + 2
-        let mut k = url_start
-        while k < len && text[k] != ')' {
-          k = k + 1
-        }
-        if k < len {
-          let url = text[url_start:k].to_string()
-          result = result + "<img src=\"" + url + "\" alt=\"" + alt + "\">"
-          i = k + 1
-        } else {
-          result = result + text[i:i + 1].to_string()
-          i = i + 1
-        }
-      } else {
-        result = result + text[i:i + 1].to_string()
-        i = i + 1
-      }
-    // --- Link: [text](url) ---
-    } else if text[i] == '[' {
-      let text_start = i + 1
-      let mut j = text_start
-      while j < len && text[j] != ']' {
-        j = j + 1
-      }
-      if j < len && j + 1 < len && text[j + 1] == '(' {
-        let link_text = text[text_start:j].to_string()
-        let url_start = j + 2
-        let mut k = url_start
-        while k < len && text[k] != ')' {
-          k = k + 1
-        }
-        if k < len {
-          let url = text[url_start:k].to_string()
-          result = result + "<a href=\"" + url + "\">" + parse_inline(link_text) + "</a>"
-          i = k + 1
-        } else {
-          result = result + text[i:i + 1].to_string()
-          i = i + 1
-        }
-      } else {
-        result = result + text[i:i + 1].to_string()
-        i = i + 1
-      }
-    // --- Italic: *...* (single asterisk) ---
-    } else if text[i] == '*' {
-      let em_start = i + 1
-      let mut j = em_start
-      while j < len && text[j] != '*' {
-        j = j + 1
-      }
-      if j < len {
-        result =
-          result + "<em>" + parse_inline(text[em_start:j].to_string()) + "</em>"
-        i = j + 1
-      } else {
-        result = result + "*"
-        i = i + 1
-      }
-    // --- Literal character ---
-    } else {
-      result = result + text[i:i + 1].to_string()
-      i = i + 1
-    }
-  }
-  result
+///| Render an HTML heading tag for the given level and inline content.
+fn heading_tag(level : Int, content : String) -> String {
+  let tag = "h" + level.to_string()
+  "<" + tag + ">" + parse_inline(content) + "</" + tag + ">"
 }
 
 ///| Flush accumulated paragraph into <p>.
@@ -188,11 +146,148 @@ fn flush_all(
   flush_blockquote(flush_list(flush_para(html, para), in_list), bq)
 }
 
-///| Render an HTML heading tag for the given level and content.
-fn heading_tag(level : Int, content : String) -> String {
-  let tag = "h" + level.to_string()
-  "<" + tag + ">" + parse_inline(content) + "</" + tag + ">"
+// ============================================================
+// Inline element parser
+// ============================================================
+
+///| Process inline Markdown elements within a text span.
+///  Priority: inline-code > bold (**) > image (![]) > link ([]) > italic (*) > literal
+///  Literal characters are HTML-escaped (<, >, &).
+pub fn parse_inline(text : String) -> String {
+  let len = text.length()
+  let mut result = ""
+  let mut i = 0
+  while i < len {
+    // --- Inline code: `...` (content is HTML-escaped) ---
+    if text[i] == '`' {
+      let code_start = i + 1
+      let mut j = code_start
+      while j < len && text[j] != '`' {
+        j = j + 1
+      }
+      if j < len {
+        result =
+          result + "<code>" + escape_html_content(text[code_start:j].to_string()) + "</code>"
+        i = j + 1
+      } else {
+        result = result + "`"
+        i = i + 1
+      }
+    // --- Bold: **...** ---
+    } else if i + 1 < len && text[i] == '*' && text[i + 1] == '*' {
+      let bold_start = i + 2
+      let mut j = bold_start
+      while j + 1 < len && not(text[j] == '*' && text[j + 1] == '*') {
+        j = j + 1
+      }
+      if j + 1 < len {
+        result =
+          result +
+          "<strong>" +
+          parse_inline(text[bold_start:j].to_string()) +
+          "</strong>"
+        i = j + 2
+      } else {
+        result = result + "**"
+        i = i + 2
+      }
+    // --- Image: ![alt](url) — URL safety-checked, attrs HTML-escaped ---
+    } else if i + 1 < len && text[i] == '!' && text[i + 1] == '[' {
+      let alt_start = i + 2
+      let mut j = alt_start
+      while j < len && text[j] != ']' {
+        j = j + 1
+      }
+      if j < len && j + 1 < len && text[j + 1] == '(' {
+        let alt = text[alt_start:j].to_string()
+        let url_start = j + 2
+        let mut k = url_start
+        while k < len && text[k] != ')' {
+          k = k + 1
+        }
+        if k < len {
+          let url = text[url_start:k].to_string()
+          let safe_src = if is_safe_url(url) { escape_html_attr(url) } else { "#" }
+          result =
+            result +
+            "<img src=\"" +
+            safe_src +
+            "\" alt=\"" +
+            escape_html_attr(alt) +
+            "\">"
+          i = k + 1
+        } else {
+          result = result + text[i:i + 1].to_string()
+          i = i + 1
+        }
+      } else {
+        result = result + text[i:i + 1].to_string()
+        i = i + 1
+      }
+    // --- Link: [text](url) — URL safety-checked, href HTML-escaped ---
+    } else if text[i] == '[' {
+      let text_start = i + 1
+      let mut j = text_start
+      while j < len && text[j] != ']' {
+        j = j + 1
+      }
+      if j < len && j + 1 < len && text[j + 1] == '(' {
+        let link_text = text[text_start:j].to_string()
+        let url_start = j + 2
+        let mut k = url_start
+        while k < len && text[k] != ')' {
+          k = k + 1
+        }
+        if k < len {
+          let url = text[url_start:k].to_string()
+          let safe_href = if is_safe_url(url) { escape_html_attr(url) } else { "#" }
+          result =
+            result + "<a href=\"" + safe_href + "\">" + parse_inline(link_text) + "</a>"
+          i = k + 1
+        } else {
+          result = result + text[i:i + 1].to_string()
+          i = i + 1
+        }
+      } else {
+        result = result + text[i:i + 1].to_string()
+        i = i + 1
+      }
+    // --- Italic: *...* (single asterisk) ---
+    } else if text[i] == '*' {
+      let em_start = i + 1
+      let mut j = em_start
+      while j < len && text[j] != '*' {
+        j = j + 1
+      }
+      if j < len {
+        result =
+          result + "<em>" + parse_inline(text[em_start:j].to_string()) + "</em>"
+        i = j + 1
+      } else {
+        result = result + "*"
+        i = i + 1
+      }
+    // --- Literal character: HTML-escaped ---
+    } else {
+      let ch = text[i]
+      if ch == '<' {
+        result = result + "&lt;"
+      } else if ch == '>' {
+        result = result + "&gt;"
+      } else if ch == '&' {
+        result = result + "&amp;"
+      } else {
+        result = result + text[i:i + 1].to_string()
+      }
+      i = i + 1
+    }
+  }
+  result
 }
+
+// ============================================================
+// Block parser (main entry point)
+// ============================================================
 
 ///| Parse Markdown text to an HTML string.
 pub fn parse_markdown(input : String) -> String {
@@ -210,11 +305,12 @@ pub fn parse_markdown(input : String) -> String {
   while i < lines.length() {
     let line = lines[i]
     // ----------------------------------------------------------------
-    // Inside a fenced code block
+    // Inside a fenced code block (content HTML-escaped)
     // ----------------------------------------------------------------
     if in_code_block {
       if line.has_prefix("```") {
-        html = html + "<pre><code>" + code_content + "</code></pre>"
+        html =
+          html + "<pre><code>" + escape_html_content(code_content) + "</code></pre>"
         code_content = ""
         in_code_block = false
       } else {
@@ -290,7 +386,7 @@ pub fn parse_markdown(input : String) -> String {
       }
       html = html + "<li>" + parse_inline(line[2:].to_string()) + "</li>"
     // ----------------------------------------------------------------
-    // Headings H1–H6 (DRY: extracted via heading_of + heading_tag)
+    // Headings H1–H6 (DRY via heading_of + heading_tag)
     // ----------------------------------------------------------------
     } else {
       match heading_of(line) {
@@ -302,14 +398,14 @@ pub fn parse_markdown(input : String) -> String {
           html = html + heading_tag(level, content)
         }
         None =>
-          // Blank line: flush all
           if line == "" {
+            // Blank line: flush all pending state
             html = flush_all(html, current_para, in_list, bq_content)
             current_para = ""
             in_list = false
             bq_content = ""
-          // Paragraph text
           } else {
+            // Paragraph text
             html = flush_list(html, in_list)
             in_list = false
             html = flush_blockquote(html, bq_content)
