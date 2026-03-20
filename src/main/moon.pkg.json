@@ -1,4 +1,14 @@
 {
-  "import": [],
+  "import": [
+    "moon-scribe/src/lib",
+    "moon-scribe/src/ffi",
+    "moonbitlang/async",
+    "moonbitlang/core/env",
+    "moonbitlang/core/json"
+  ],
+  "test-import": [
+    "moonbitlang/async",
+    "moonbitlang/async/fs"
+  ],
   "is-main": true
 }
