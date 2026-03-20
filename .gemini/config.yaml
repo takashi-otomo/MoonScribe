@@ -8,9 +8,12 @@ ignore_patterns:
   - ".vscode/**"
   - ".env*"
 
-  # Documentation and assets
+  # Documentation and generated reports
   - "docs/reports/**"
-  - "resources/**"
+
+  # Frontend dependencies and coverage
+  - "web/node_modules/**"
+  - "web/coverage/**"
 
 # Disable automatic PR summary
 pull_request_opened:
