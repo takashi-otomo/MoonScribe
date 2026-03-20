@@ -15,45 +15,45 @@
 ///| Escape a string for use as HTML text content (<, >, &).
 fn escape_html_content(text : String) -> String {
   let len = text.length()
-  let mut result = ""
+  let buf = StringBuilder::new()
   let mut i = 0
   while i < len {
     let ch = text[i]
     if ch == '<' {
-      result = result + "&lt;"
+      buf.write_string("&lt;")
     } else if ch == '>' {
-      result = result + "&gt;"
+      buf.write_string("&gt;")
     } else if ch == '&' {
-      result = result + "&amp;"
+      buf.write_string("&amp;")
     } else {
-      result = result + text[i:i + 1].to_string()
+      buf.write_string(text[i:i + 1].to_string())
     }
     i = i + 1
   }
-  result
+  buf.to_string()
 }
 
 ///| Escape a string for use inside a double-quoted HTML attribute value (<, >, &, ").
 fn escape_html_attr(text : String) -> String {
   let len = text.length()
-  let mut result = ""
+  let buf = StringBuilder::new()
   let mut i = 0
   while i < len {
     let ch = text[i]
     if ch == '"' {
-      result = result + "&quot;"
+      buf.write_string("&quot;")
     } else if ch == '<' {
-      result = result + "&lt;"
+      buf.write_string("&lt;")
     } else if ch == '>' {
-      result = result + "&gt;"
+      buf.write_string("&gt;")
     } else if ch == '&' {
-      result = result + "&amp;"
+      buf.write_string("&amp;")
     } else {
-      result = result + text[i:i + 1].to_string()
+      buf.write_string(text[i:i + 1].to_string())
     }
     i = i + 1
   }
-  result
+  buf.to_string()
 }
 
 ///| Returns true if the URL is safe to embed in href/src attributes.
@@ -77,19 +77,7 @@ fn is_safe_url(url : String) -> Bool {
 
 ///| Split input string into lines on '\n'
 fn split_lines(input : String) -> Array[String] {
-  let lines : Array[String] = []
-  let len = input.length()
-  let mut start = 0
-  let mut i = 0
-  while i < len {
-    if input[i] == '\n' {
-      lines.push(input[start:i].to_string())
-      start = i + 1
-    }
-    i = i + 1
-  }
-  lines.push(input[start:].to_string())
-  lines
+  input.split("\n").map(fn(sv) { sv.to_string() }).collect()
 }
 
 ///| Return (heading_level, content) if the line is a Markdown heading, else None.
@@ -155,7 +143,7 @@ fn flush_all(
 ///  Literal characters are HTML-escaped (<, >, &).
 pub fn parse_inline(text : String) -> String {
   let len = text.length()
-  let mut result = ""
+  let buf = StringBuilder::new()
   let mut i = 0
   while i < len {
     // --- Inline code: `...` (content is HTML-escaped) ---
@@ -166,11 +154,12 @@ pub fn parse_inline(text : String) -> String {
         j = j + 1
       }
       if j < len {
-        result =
-          result + "<code>" + escape_html_content(text[code_start:j].to_string()) + "</code>"
+        buf.write_string("<code>")
+        buf.write_string(escape_html_content(text[code_start:j].to_string()))
+        buf.write_string("</code>")
         i = j + 1
       } else {
-        result = result + "`"
+        buf.write_char('`')
         i = i + 1
       }
     // --- Bold: **...** ---
@@ -181,14 +170,12 @@ pub fn parse_inline(text : String) -> String {
         j = j + 1
       }
       if j + 1 < len {
-        result =
-          result +
-          "<strong>" +
-          parse_inline(text[bold_start:j].to_string()) +
-          "</strong>"
+        buf.write_string("<strong>")
+        buf.write_string(parse_inline(text[bold_start:j].to_string()))
+        buf.write_string("</strong>")
         i = j + 2
       } else {
-        result = result + "**"
+        buf.write_string("**")
         i = i + 2
       }
     // --- Image: ![alt](url) — URL safety-checked, attrs HTML-escaped ---
@@ -208,20 +195,18 @@ pub fn parse_inline(text : String) -> String {
         if k < len {
           let url = text[url_start:k].to_string()
           let safe_src = if is_safe_url(url) { escape_html_attr(url) } else { "#" }
-          result =
-            result +
-            "<img src=\"" +
-            safe_src +
-            "\" alt=\"" +
-            escape_html_attr(alt) +
-            "\">"
+          buf.write_string("<img src=\"")
+          buf.write_string(safe_src)
+          buf.write_string("\" alt=\"")
+          buf.write_string(escape_html_attr(alt))
+          buf.write_string("\">")
           i = k + 1
         } else {
-          result = result + text[i:i + 1].to_string()
+          buf.write_string(text[i:i + 1].to_string())
           i = i + 1
         }
       } else {
-        result = result + text[i:i + 1].to_string()
+        buf.write_string(text[i:i + 1].to_string())
         i = i + 1
       }
     // --- Link: [text](url) — URL safety-checked, href HTML-escaped ---
@@ -241,15 +226,18 @@ pub fn parse_inline(text : String) -> String {
         if k < len {
           let url = text[url_start:k].to_string()
           let safe_href = if is_safe_url(url) { escape_html_attr(url) } else { "#" }
-          result =
-            result + "<a href=\"" + safe_href + "\">" + parse_inline(link_text) + "</a>"
+          buf.write_string("<a href=\"")
+          buf.write_string(safe_href)
+          buf.write_string("\">")
+          buf.write_string(parse_inline(link_text))
+          buf.write_string("</a>")
           i = k + 1
         } else {
-          result = result + text[i:i + 1].to_string()
+          buf.write_string(text[i:i + 1].to_string())
           i = i + 1
         }
       } else {
-        result = result + text[i:i + 1].to_string()
+        buf.write_string(text[i:i + 1].to_string())
         i = i + 1
       }
     // --- Italic: *...* (single asterisk) ---
@@ -260,29 +248,30 @@ pub fn parse_inline(text : String) -> String {
         j = j + 1
       }
       if j < len {
-        result =
-          result + "<em>" + parse_inline(text[em_start:j].to_string()) + "</em>"
+        buf.write_string("<em>")
+        buf.write_string(parse_inline(text[em_start:j].to_string()))
+        buf.write_string("</em>")
         i = j + 1
       } else {
-        result = result + "*"
+        buf.write_char('*')
         i = i + 1
       }
     // --- Literal character: HTML-escaped ---
     } else {
       let ch = text[i]
       if ch == '<' {
-        result = result + "&lt;"
+        buf.write_string("&lt;")
       } else if ch == '>' {
-        result = result + "&gt;"
+        buf.write_string("&gt;")
       } else if ch == '&' {
-        result = result + "&amp;"
+        buf.write_string("&amp;")
       } else {
-        result = result + text[i:i + 1].to_string()
+        buf.write_string(text[i:i + 1].to_string())
       }
       i = i + 1
     }
   }
-  result
+  buf.to_string()
 }
 
 // ============================================================
