@@ -2,11 +2,9 @@ import { setInitialContent } from './bridge.js';
 
 function updatePreview(text) {
   const preview = document.getElementById('preview');
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  preview.innerHTML = '<pre>' + escaped + '</pre>';
+  const pre = document.createElement('pre');
+  pre.textContent = text;
+  preview.replaceChildren(pre);
 }
 
 // Expose bridge function to native layer via window

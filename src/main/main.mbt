@@ -42,13 +42,19 @@ pub async fn load_initial_content(path : String?) -> String {
 ///  Backtick and `$` are NOT special in single-quoted JS strings.
 ///  NUL bytes are removed to prevent C-layer string truncation via FFI.
 fn escape_for_js(s : String) -> String {
-  s
-    .replace(old="\\", new="\\\\")
-    .replace(old="'", new="\\'")
-    .replace(old="\n", new="\\n")
-    .replace(old="\r", new="\\r")
-    .replace(old="\t", new="\\t")
-    .replace(old="\u0000", new="")
+  let buf = StringBuilder::new(size_hint=s.length())
+  for ch in s {
+    match ch {
+      '\\' => buf.write_string("\\\\")
+      '\'' => buf.write_string("\\'")
+      '\n' => buf.write_string("\\n")
+      '\r' => buf.write_string("\\r")
+      '\t' => buf.write_string("\\t")
+      '\u0000' => ()
+      _ => buf.write_char(ch)
+    }
+  }
+  buf.to_string()
 }
 
 ///| Returns the embedded HTML for the WebView (minimal 2-pane editor + preview).
@@ -79,8 +85,9 @@ fn web_html() -> String {
     "<script>",
     "(function() {",
     "  function updatePreview(text) {",
-    "    var escaped = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');",
-    "    document.getElementById('preview').innerHTML = '<pre>' + escaped + '</pre>';",
+    "    var pre = document.createElement('pre');",
+    "    pre.textContent = text;",
+    "    document.getElementById('preview').replaceChildren(pre);",
     "  }",
     "  window.setInitialContent = function(content) {",
     "    document.getElementById('editor').value = content;",
