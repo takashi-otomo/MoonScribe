@@ -25,6 +25,25 @@ fn split_lines(input : String) -> Array[String] {
   lines
 }
 
+///| Return (heading_level, content) if the line is a Markdown heading, else None.
+fn heading_of(line : String) -> (Int, String)? {
+  if line.has_prefix("###### ") {
+    Some((6, line[7:].to_string()))
+  } else if line.has_prefix("##### ") {
+    Some((5, line[6:].to_string()))
+  } else if line.has_prefix("#### ") {
+    Some((4, line[5:].to_string()))
+  } else if line.has_prefix("### ") {
+    Some((3, line[4:].to_string()))
+  } else if line.has_prefix("## ") {
+    Some((2, line[3:].to_string()))
+  } else if line.has_prefix("# ") {
+    Some((1, line[2:].to_string()))
+  } else {
+    None
+  }
+}
+
 ///| Process inline Markdown elements within a text span.
 ///  Priority: inline-code > bold (**) > image (![]) > link ([]) > italic (*) > literal
 fn parse_inline(text : String) -> String {
@@ -142,11 +161,7 @@ fn parse_inline(text : String) -> String {
 
 ///| Flush accumulated paragraph into <p>.
 fn flush_para(html : String, para : String) -> String {
-  if para == "" {
-    html
-  } else {
-    html + "<p>" + parse_inline(para) + "</p>"
-  }
+  if para == "" { html } else { html + "<p>" + parse_inline(para) + "</p>" }
 }
 
 ///| Close open <ul> if inside one.
@@ -170,9 +185,13 @@ fn flush_all(
   in_list : Bool,
   bq : String
 ) -> String {
-  let h = flush_para(html, para)
-  let h2 = flush_list(h, in_list)
-  flush_blockquote(h2, bq)
+  flush_blockquote(flush_list(flush_para(html, para), in_list), bq)
+}
+
+///| Render an HTML heading tag for the given level and content.
+fn heading_tag(level : Int, content : String) -> String {
+  let tag = "h" + level.to_string()
+  "<" + tag + ">" + parse_inline(content) + "</" + tag + ">"
 }
 
 ///| Parse Markdown text to an HTML string.
@@ -226,8 +245,7 @@ pub fn parse_markdown(input : String) -> String {
     // ----------------------------------------------------------------
     // Task list: - [ ] / - [x] / - [X]  (checked before plain list)
     // ----------------------------------------------------------------
-    } else if line.has_prefix("- [ ] ") ||
-      line.has_prefix("* [ ] ") {
+    } else if line.has_prefix("- [ ] ") || line.has_prefix("* [ ] ") {
       html = flush_para(html, current_para)
       current_para = ""
       html = flush_blockquote(html, bq_content)
@@ -236,8 +254,11 @@ pub fn parse_markdown(input : String) -> String {
         html = html + "<ul>"
         in_list = true
       }
-      let item = parse_inline(line[6:].to_string())
-      html = html + "<li><input type=\"checkbox\" disabled> " + item + "</li>"
+      html =
+        html +
+        "<li><input type=\"checkbox\" disabled> " +
+        parse_inline(line[6:].to_string()) +
+        "</li>"
     } else if line.has_prefix("- [x] ") ||
       line.has_prefix("- [X] ") ||
       line.has_prefix("* [x] ") ||
@@ -250,9 +271,11 @@ pub fn parse_markdown(input : String) -> String {
         html = html + "<ul>"
         in_list = true
       }
-      let item = parse_inline(line[6:].to_string())
       html =
-        html + "<li><input type=\"checkbox\" checked disabled> " + item + "</li>"
+        html +
+        "<li><input type=\"checkbox\" checked disabled> " +
+        parse_inline(line[6:].to_string()) +
+        "</li>"
     // ----------------------------------------------------------------
     // Unordered list: - item / * item
     // ----------------------------------------------------------------
@@ -267,66 +290,41 @@ pub fn parse_markdown(input : String) -> String {
       }
       html = html + "<li>" + parse_inline(line[2:].to_string()) + "</li>"
     // ----------------------------------------------------------------
-    // Headings H6 → H1 (longest prefix first)
-    // ----------------------------------------------------------------
-    } else if line.has_prefix("###### ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h6>" + parse_inline(line[7:].to_string()) + "</h6>"
-    } else if line.has_prefix("##### ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h5>" + parse_inline(line[6:].to_string()) + "</h5>"
-    } else if line.has_prefix("#### ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h4>" + parse_inline(line[5:].to_string()) + "</h4>"
-    } else if line.has_prefix("### ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h3>" + parse_inline(line[4:].to_string()) + "</h3>"
-    } else if line.has_prefix("## ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h2>" + parse_inline(line[3:].to_string()) + "</h2>"
-    } else if line.has_prefix("# ") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-      html = html + "<h1>" + parse_inline(line[2:].to_string()) + "</h1>"
-    // ----------------------------------------------------------------
-    // Blank line: flush all pending state
-    // ----------------------------------------------------------------
-    } else if line == "" {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
-    // ----------------------------------------------------------------
-    // Paragraph text
+    // Headings H1–H6 (DRY: extracted via heading_of + heading_tag)
     // ----------------------------------------------------------------
     } else {
-      html = flush_list(html, in_list)
-      in_list = false
-      html = flush_blockquote(html, bq_content)
-      bq_content = ""
-      current_para =
-        if current_para == "" { line } else { current_para + " " + line }
+      match heading_of(line) {
+        Some((level, content)) => {
+          html = flush_all(html, current_para, in_list, bq_content)
+          current_para = ""
+          in_list = false
+          bq_content = ""
+          html = html + heading_tag(level, content)
+        }
+        None =>
+          // Blank line: flush all
+          if line == "" {
+            html = flush_all(html, current_para, in_list, bq_content)
+            current_para = ""
+            in_list = false
+            bq_content = ""
+          // Paragraph text
+          } else {
+            html = flush_list(html, in_list)
+            in_list = false
+            html = flush_blockquote(html, bq_content)
+            bq_content = ""
+            current_para =
+              if current_para == "" {
+                line
+              } else {
+                current_para + " " + line
+              }
+          }
+      }
     }
     i = i + 1
   }
   // Flush remaining state
-  html = flush_all(html, current_para, in_list, bq_content)
-  html
+  flush_all(html, current_para, in_list, bq_content)
 }
