@@ -8,7 +8,7 @@
 
 *   **オーナー:** motowo (MIT License)
 *   **ステータス:** 初期化 / リサーチフェーズ
-*   **目的:** [TODO: MoonScribeの主な目的を定義してください。]
+*   **目的:** MoonScribeは、MoonBitのネイティブコンパイル能力を活用し、macOSユーザーに高速で直感的なMarkdown編集体験を提供することを目的としています。WebViewによるリアルタイムプレビューとCLIからのファイル指定起動をサポートします。
 
 ## 運用ルール (Operational Mandates)
 
