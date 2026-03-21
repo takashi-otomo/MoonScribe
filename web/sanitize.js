@@ -17,33 +17,93 @@ export function escapeHtml(text) {
     .replace(/'/g, '&#x27;');
 }
 
+// 許可タグ・プロトコル（DOM ベースサニタイズ用）
+const _ALLOWED_TAGS = new Set([
+  'h1', 'h2', 'h3', 'p', 'strong', 'em', 'code', 'pre',
+  'a', 'br', 'ul', 'ol', 'li', 'blockquote',
+]);
+const _SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+
+/**
+ * DOM パーサーを使ったサニタイズ（ブラウザ/WebView 環境）。
+ * HTML エンティティをブラウザが自動デコードするため、
+ * &#106;avascript: のような URI エンコードバイパスも防止できる。
+ */
+function _sanitizeWithDom(html) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+
+  // ボトムアップ処理（子要素を先に処理してからアンラップ）
+  [...doc.body.querySelectorAll('*')].reverse().forEach(el => {
+    const tag = el.tagName.toLowerCase();
+
+    // script/style は内容ごと削除
+    if (tag === 'script' || tag === 'style') {
+      el.remove();
+      return;
+    }
+
+    // 許可タグ以外はアンラップ（テキスト内容を保持してタグのみ除去）
+    if (!_ALLOWED_TAGS.has(tag)) {
+      el.replaceWith(...Array.from(el.childNodes));
+      return;
+    }
+
+    // on* 属性を除去、href/src のプロトコルをチェック
+    [...el.attributes].forEach(attr => {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (name === 'href' || name === 'src') {
+        try {
+          // ブラウザが HTML エンティティを自動デコードするため &#106;avascript: も検出可能
+          const url = new URL(el.getAttribute(attr.name), 'https://localhost/');
+          if (!_SAFE_PROTOCOLS.has(url.protocol)) {
+            el.setAttribute(attr.name, '#');
+          }
+        } catch (_) {
+          el.setAttribute(attr.name, '#');
+        }
+      }
+    });
+  });
+
+  return doc.body.innerHTML;
+}
+
+/**
+ * 正規表現ベースのサニタイズ（Node.js テスト環境用フォールバック）。
+ * 注意: HTML エンティティエンコードされた URI スキームはカバーしない。
+ *       ブラウザ実行時は _sanitizeWithDom が使用される。
+ */
+function _sanitizeWithRegex(html) {
+  let result = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+  result = result.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
+  // \s*\b: ワード境界、\s*=\s*: = 前後の空白も許容
+  result = result.replace(/\s*\bon\w+\s*=\s*"[^"]*"/gi, '');
+  result = result.replace(/\s*\bon\w+\s*=\s*'[^']*'/gi, '');
+  result = result.replace(/\s*\bon\w+\s*=\s*[^\s>]*/gi, '');
+  result = result.replace(/\s*\bon\w+(?=[\s>])/gi, '');
+  result = result.replace(/href="(?:javascript|data|vbscript):[^"]*"/gi, 'href="#"');
+  result = result.replace(/href='(?:javascript|data|vbscript):[^']*'/gi, 'href="#"');
+  result = result.replace(/src="(?:javascript|data|vbscript):[^"]*"/gi, 'src=""');
+  result = result.replace(/src='(?:javascript|data|vbscript):[^']*'/gi, 'src=""');
+  return result;
+}
+
 /**
  * 危険な HTML タグ・属性・URI スキームを除去する（純粋関数）。
- * すべての innerHTML 挿入前に通すこと。
+ * ブラウザ環境では DOM パーサーを使用し HTML エンティティバイパスも防止。
+ * Node.js テスト環境では正規表現ベースのフォールバックを使用。
  * @param {string} html - サニタイズ対象の HTML 文字列
  * @returns {string} サニタイズ済みの HTML 文字列
  */
 export function sanitizeHtml(html) {
   if (!html) return '';
-
-  // <script> タグを除去
-  let result = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-
-  // <style> タグを除去（CSS injection 防止）
-  result = result.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
-
-  // イベントハンドラ属性（on*）を除去（値あり・値なし両方、空白なし属性にも対応）
-  // \s*\b: ワード境界を使いタグ名内の "on" への誤マッチを防ぐ
-  result = result.replace(/\s*\bon\w+="[^"]*"/gi, '');
-  result = result.replace(/\s*\bon\w+='[^']*'/gi, '');
-  result = result.replace(/\s*\bon\w+=[^\s>]*/gi, '');
-  result = result.replace(/\s*\bon\w+(?=[\s>])/gi, '');
-
-  // 危険な URI スキームを除去（javascript:, data:, vbscript:）
-  result = result.replace(/href="(?:javascript|data|vbscript):[^"]*"/gi, 'href="#"');
-  result = result.replace(/href='(?:javascript|data|vbscript):[^']*'/gi, 'href="#"');
-  result = result.replace(/src="(?:javascript|data|vbscript):[^"]*"/gi, 'src=""');
-  result = result.replace(/src='(?:javascript|data|vbscript):[^']*'/gi, 'src=""');
-
-  return result;
+  if (typeof DOMParser !== 'undefined') {
+    return _sanitizeWithDom(html);
+  }
+  return _sanitizeWithRegex(html);
 }

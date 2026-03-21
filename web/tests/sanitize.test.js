@@ -171,6 +171,29 @@ describe('sanitizeHtml', () => {
     assert.ok(!result.includes('onerror'), 'シングルクォート onerror 属性が残っている');
   });
 
+  test('= の前後に空白がある onerror 属性を除去する', () => {
+    // Given: onerror = "..." (= 前後にスペース)
+    const input = '<img src=x onerror = "alert(1)">';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onerror'), '= 前後空白の onerror 属性が残っている');
+  });
+
+  test('href に HTML エンティティエンコードされた javascript: を除去する', {
+    // Node.js には DOMParser がないため正規表現フォールバックでは検出不可
+    // ブラウザ/WebView 環境では DOMParser が自動デコードして検出・除去する
+    skip: typeof DOMParser === 'undefined',
+  }, () => {
+    // Given: &#106; = 'j' → javascript: に相当するエンティティエンコード
+    const input = '<a href="&#106;avascript:alert(1)">click</a>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then: href が # に置換されていること
+    assert.ok(!result.includes('javascript:'), 'エンティティエンコードされた javascript: が残っている');
+    assert.ok(!result.includes('&#106;'), 'エンティティエンコードされた URI が残っている');
+  });
+
   test('通常の HTML タグは保持する', () => {
     // Given
     const input = '<h1>Title</h1><p>Text</p><strong>Bold</strong><em>Italic</em>';
