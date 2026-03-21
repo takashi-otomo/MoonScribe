@@ -1,39 +1,81 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// DOM モック（Node.js 環境用）- bridge.js をインポートする前に設定する
-const mockEditor = { value: '' };
-global.document = {
-  getElementById: (id) => id === 'editor' ? mockEditor : null,
+// CustomEvent のモック（Node.js 環境用）- bridge.js をインポートする前に設定する
+global.CustomEvent = class CustomEvent {
+  constructor(type, options = {}) {
+    this.type = type;
+    this.detail = options.detail ?? null;
+  }
 };
 
-// bridge.js を動的インポート（DOM モック設定後に解決される）
-const { setInitialContent } = await import('../bridge.js');
+// window のモック（bridge.js が window.__bridge__ を定義するため）
+const listeners = {};
+global.window = {
+  addEventListener: (type, handler) => {
+    if (!listeners[type]) listeners[type] = [];
+    listeners[type].push(handler);
+  },
+  dispatchEvent: (event) => {
+    (listeners[event.type] ?? []).forEach(h => h(event));
+  },
+};
 
-test('setInitialContent: エディタにコンテンツをセットする', () => {
-  // Given
-  const content = '# Hello MoonScribe';
-  // When
-  setInitialContent(content);
+// bridge.js を動的インポート（モック設定後に解決される）
+await import('../bridge.js');
+
+test('window.__bridge__ が定義されている', () => {
+  // Given / When: bridge.js のロード後
   // Then
-  assert.strictEqual(mockEditor.value, content);
+  assert.ok(global.window.__bridge__ != null, 'window.__bridge__ は null であってはならない');
+  assert.equal(typeof global.window.__bridge__.setInitialContent, 'function');
 });
 
-test('setInitialContent: 空文字でエディタをクリアできる', () => {
+test('setInitialContent: CustomEvent が発火する', () => {
   // Given
-  mockEditor.value = '既存のコンテンツ';
-  const content = '';
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
   // When
-  setInitialContent(content);
+  global.window.__bridge__.setInitialContent('# Hello');
+
   // Then
-  assert.strictEqual(mockEditor.value, '');
+  assert.equal(received, '# Hello');
 });
 
-test('setInitialContent: 特殊文字を含む内容を正しくセットする', () => {
+test('setInitialContent: 空文字が正しく渡される', () => {
   // Given
-  const content = '# テスト\n\n<script>alert("xss")</script>';
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
   // When
-  setInitialContent(content);
-  // Then: JS Bridge はコンテンツをそのままエディタに設定する（エスケープはプレビュー側の責務）
-  assert.strictEqual(mockEditor.value, content);
+  global.window.__bridge__.setInitialContent('');
+
+  // Then
+  assert.equal(received, '');
+});
+
+test('setInitialContent: 日本語テキストが正しく渡される', () => {
+  // Given
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
+  // When
+  global.window.__bridge__.setInitialContent('# こんにちは');
+
+  // Then
+  assert.equal(received, '# こんにちは');
+});
+
+test('setInitialContent: 改行・特殊文字を含む内容が正しく渡される', () => {
+  // Given
+  const content = '# テスト\n\nHello, World!\n<script>alert("xss")</script>';
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
+  // When
+  global.window.__bridge__.setInitialContent(content);
+
+  // Then
+  assert.equal(received, content);
 });
