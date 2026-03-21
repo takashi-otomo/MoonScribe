@@ -67,7 +67,7 @@ else
   fail "Contents/Resources/web/ が存在しない"
 fi
 
-for f in index.html editor.js preview.js bridge.js sanitize.js styles.css; do
+for f in index.html app.js editor.js preview.js bridge.js sanitize.js styles.css; do
   if [ -f "$APP/Contents/Resources/web/$f" ]; then
     pass "Resources/web/$f が存在する"
   else
