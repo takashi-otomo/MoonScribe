@@ -321,6 +321,12 @@ async fn main {
   // Issue #32: webview_init でドキュメント生成時（<script> より確実に前）に初期コンテンツを退避する。
   // eval_js はページロード後の非同期実行のためタイミングが保証されない。
   // webview_init は set_html より前に呼ぶ必要がある。
+  //
+  // Security: webview_init は WKUserScript (AtDocumentStart) として直接 JS を実行する。
+  // HTML <script> タグ経由ではないため </script> による HTML インジェクションは発生しない。
+  // json_str は to_json().stringify() で生成した合法な JSON 文字列であり、
+  // 二重引用符・バックスラッシュ・制御文字はすべてエスケープ済みのため
+  // JavaScript 文字列リテラルとして安全に使用できる。
   @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.set_html(w, web_html())
   // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
