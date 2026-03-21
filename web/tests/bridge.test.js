@@ -10,7 +10,7 @@ global.CustomEvent = class CustomEvent {
 };
 
 // window のモック（bridge.js が window.__bridge__ を定義するため）
-const listeners = {};
+let listeners = {};
 global.window = {
   addEventListener: (type, handler) => {
     if (!listeners[type]) listeners[type] = [];
@@ -24,11 +24,9 @@ global.window = {
 // bridge.js を動的インポート（モック設定後に解決される）
 await import('../bridge.js');
 
-// 各テストの前にリスナーをリセットしてテストを独立させる
+// 各テストの前にリスナーオブジェクトを完全に再初期化してテストを独立させる
 beforeEach(() => {
-  for (const key of Object.keys(listeners)) {
-    listeners[key] = [];
-  }
+  listeners = {};
 });
 
 test('window.__bridge__ が定義されている', () => {

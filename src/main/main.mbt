@@ -76,7 +76,7 @@ fn web_html() -> String {
     "    }",
     "  };",
     "  window.addEventListener('initialContent', function(e) {",
-    "    var editor = document.getElementById('editor');",
+    "    const editor = document.getElementById('editor');",
     "    editor.value = e.detail;",
     "    updatePreview(e.detail);",
     "  });",
