@@ -99,10 +99,12 @@ fn parse_save_req(req : Bytes) -> String? {
 ///  The two implementations must be kept functionally consistent.
 ///
 ///  Sync checklist (update both when changing either):
-///    - sanitizeHtml()  ↔  web/sanitize.js
-///    - renderMarkdown() ↔  web/preview.js
-///    - initEditor()     ↔  web/editor.js
-///    - CSS              ↔  web/styles.css
+///    - sanitizeHtml()           ↔  web/sanitize.js
+///    - renderMarkdown()         ↔  web/preview.js
+///    - initEditor()             ↔  web/editor.js
+///    - CSS                      ↔  web/styles.css
+///    - DOMContentLoaded handler ↔  web/bridge.js (Issue #30 + #32: _pendingContent / __pendingInitContent__)
+///    - window.__native__.setInitialContentOrQueue ↔  web/bridge.js (Issue #32 review: eval_js ヘルパー)
 pub fn web_html() -> String {
   [
     "<!DOCTYPE html>",
@@ -228,6 +230,17 @@ pub fn web_html() -> String {
     "      timer = setTimeout(function() { fn.apply(context, args); }, delay);",
     "    };",
     "  }",
+    "  // Issue #32: eval_js から呼ばれる Native→JS キューヘルパー",
+    "  // window.__bridge__ が定義済みなら即時 setInitialContent を呼び、未定義なら __pendingInitContent__ に退避する。",
+    "  // eval_js は window.__native__.setInitialContentOrQueue(content) のみ呼べばよい。",
+    "  window.__native__ = window.__native__ || {};",
+    "  window.__native__.setInitialContentOrQueue = function(content) {",
+    "    if (window.__bridge__) {",
+    "      window.__bridge__.setInitialContent(content);",
+    "    } else {",
+    "      window.__pendingInitContent__ = content;",
+    "    }",
+    "  };",
     "  // bridge.js と同期: showToast, setInitialContent, onSaveResponse",
     "  var toastContainer = document.getElementById('toast-container');",
     "  function showToast(msg, type) {",
@@ -260,8 +273,14 @@ pub fn web_html() -> String {
     "      }",
     "    }",
     "  };",
-    "  // Issue #30: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
+    "  // Issue #30 + #32: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
+    "  // #32: window.__bridge__ 未定義前に eval_js が呼ばれた場合（__pendingInitContent__）",
+    "  // #30: readyState 'loading' 中に setInitialContent が呼ばれた場合（_pendingContent）",
     "  document.addEventListener('DOMContentLoaded', function() {",
+    "    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {",
+    "      window.__bridge__.setInitialContent(window.__pendingInitContent__);",
+    "      window.__pendingInitContent__ = null;",
+    "    }",
     "    if (_pendingContent != null) {",
     "      window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));",
     "      _pendingContent = null;",
@@ -325,6 +344,8 @@ async fn main {
     }
   })
   let json_str = initial_content.to_json().stringify()
-  @ffi.eval_js(w, "window.__bridge__.setInitialContent(\{json_str})")
+  // Issue #32: window.__native__.setInitialContentOrQueue は web_html() の <script> で定義済み。
+  // window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
+  @ffi.eval_js(w, "window.__native__.setInitialContentOrQueue(\{json_str})")
   @ffi.run(w)
 }

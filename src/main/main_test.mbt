@@ -180,3 +180,27 @@ test "web_html: 初期コンテンツは DOMContentLoaded 後に安全に受信�
     html.contains("__nativeReady")
   assert_eq(has_load_guard, true)
 }
+
+// =============================================
+// web_html のテスト (Issue #32)
+// eval_js が window.__bridge__ 未定義タイミングで呼ばれる問題の修正確認
+// =============================================
+
+test "web_html: DOMContentLoadedハンドラが__pendingInitContent__を処理する (Issue #32)" {
+  // Given: eval_js が window.__bridge__ 未定義タイミングで実行された場合、
+  //        __pendingInitContent__ にコンテンツが退避される想定
+  let html = web_html()
+  // When / Then: DOMContentLoaded ハンドラに __pendingInitContent__ の処理が含まれること
+  let has_pending_init_handler = html.contains("__pendingInitContent__")
+  assert_eq(has_pending_init_handler, true)
+}
+
+test "web_html: __native__.setInitialContentOrQueue ヘルパーが定義されている (Issue #32 review)" {
+  // Given: eval_js から呼ばれるヘルパー関数が web_html() の <script> 内に定義されていること
+  let html = web_html()
+  // When / Then: setInitialContentOrQueue と window.__native__ が存在すること
+  assert_eq(
+    html.contains("setInitialContentOrQueue") && html.contains("window.__native__"),
+    true,
+  )
+}
