@@ -165,7 +165,7 @@ test "web_html: renderMarkdown が sanitizeHtml 例外をキャッチして html
   // 現状: return sanitizeHtml(html) が直接呼ばれ例外がサイレント失敗する → RED
   let after_fix =
     html.contains("} catch (e) {") &&
-    html.contains("return html;")
+    html.contains("return escapeHtml(html);")
   assert_eq(after_fix, true)
 }
 
