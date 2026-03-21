@@ -1,0 +1,96 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { sanitizeHtml } from '../sanitize.js';
+
+describe('sanitizeHtml', () => {
+  test('<script> タグを除去する', () => {
+    // Given
+    const input = '<script>alert("xss")</script><p>text</p>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('<script>'), 'script タグが残っている');
+    assert.ok(result.includes('<p>text</p>'), 'p タグが消えた');
+  });
+
+  test('<SCRIPT> 大文字タグを除去する', () => {
+    // Given
+    const input = '<SCRIPT>alert("xss")</SCRIPT><p>text</p>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.toLowerCase().includes('<script>'), '大文字 SCRIPT タグが残っている');
+    assert.ok(result.includes('<p>text</p>'), 'p タグが消えた');
+  });
+
+  test('スクリプト本文がテキストとして残らない', () => {
+    // Given
+    const input = '<script>alert("xss")</script><p>safe</p>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('alert('), 'スクリプト本文が残っている');
+  });
+
+  test('onclick 属性（ダブルクォート）を除去する', () => {
+    // Given
+    const input = '<button onclick="evil()">click</button>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onclick'), 'onclick 属性が残っている');
+  });
+
+  test("onclick 属性（シングルクォート）を除去する", () => {
+    // Given
+    const input = "<button onclick='evil()'>click</button>";
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onclick'), 'シングルクォート onclick 属性が残っている');
+  });
+
+  test('onerror 属性を除去する', () => {
+    // Given
+    const input = '<img src="x" onerror="evil()">';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onerror'), 'onerror 属性が残っている');
+  });
+
+  test('href="javascript:" を除去する', () => {
+    // Given
+    const input = '<a href="javascript:evil()">click</a>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('javascript:'), 'javascript: スキームが残っている');
+  });
+
+  test('src="javascript:" を除去する', () => {
+    // Given
+    const input = '<img src="javascript:evil()">';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('javascript:'), 'src の javascript: スキームが残っている');
+  });
+
+  test('通常の HTML タグは保持する', () => {
+    // Given
+    const input = '<h1>Title</h1><p>Text</p><strong>Bold</strong><em>Italic</em>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(result.includes('<h1>Title</h1>'), 'h1 が消えた');
+    assert.ok(result.includes('<p>Text</p>'), 'p が消えた');
+    assert.ok(result.includes('<strong>Bold</strong>'), 'strong が消えた');
+    assert.ok(result.includes('<em>Italic</em>'), 'em が消えた');
+  });
+
+  test('空文字列は空文字列を返す', () => {
+    // Given / When / Then
+    assert.equal(sanitizeHtml(''), '');
+  });
+});
