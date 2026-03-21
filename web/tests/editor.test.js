@@ -4,13 +4,18 @@ import { initEditor } from '../editor.js';
 
 describe('initEditor', () => {
   let originalWindow;
+  let originalDocument;
 
   beforeEach(() => {
     originalWindow = globalThis.window;
+    originalDocument = globalThis.document;
+    // initEditor 内の document.addEventListener('keydown', ...) のスタブ
+    globalThis.document = { addEventListener: () => {} };
   });
 
   afterEach(() => {
     globalThis.window = originalWindow;
+    globalThis.document = originalDocument;
   });
 
   test('initialContent イベント受信時にエディタの値がセットされる', () => {
@@ -81,5 +86,48 @@ describe('initEditor', () => {
     // Then: setTimeout なしで即座に呼ばれること
     assert.equal(changes.length, 1);
     assert.equal(changes[0], '# Initial');
+  });
+
+  // Issue #7: Cmd+S 保存テスト
+  test('Cmd+S で window.__bridge__.save がエディタの内容で呼ばれる', () => {
+    // Given
+    const docListeners = {};
+    globalThis.document = {
+      addEventListener: (type, fn) => { docListeners[type] = fn; },
+    };
+    let savedContent = null;
+    globalThis.window = {
+      addEventListener: (type, fn) => {},
+      __bridge__: { save: (text) => { savedContent = text; } },
+    };
+    const mockEditor = { value: '# Test Content', addEventListener: () => {} };
+
+    // When
+    initEditor(mockEditor, () => {});
+    docListeners['keydown']({ metaKey: true, key: 's', preventDefault: () => {} });
+
+    // Then
+    assert.equal(savedContent, '# Test Content');
+  });
+
+  test('Cmd+S 以外のキーでは save が呼ばれない', () => {
+    // Given
+    const docListeners = {};
+    globalThis.document = {
+      addEventListener: (type, fn) => { docListeners[type] = fn; },
+    };
+    let saveCalled = false;
+    globalThis.window = {
+      addEventListener: (type, fn) => {},
+      __bridge__: { save: () => { saveCalled = true; } },
+    };
+    const mockEditor = { value: '# Content', addEventListener: () => {} };
+
+    // When
+    initEditor(mockEditor, () => {});
+    docListeners['keydown']({ metaKey: true, key: 'z', preventDefault: () => {} }); // Cmd+Z
+
+    // Then
+    assert.equal(saveCalled, false);
   });
 });

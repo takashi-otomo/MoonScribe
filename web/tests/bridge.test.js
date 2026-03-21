@@ -84,3 +84,45 @@ test('setInitialContent: 改行・特殊文字を含む内容が正しく渡さ�
   // Then
   assert.equal(received, content);
 });
+
+// =============================================
+// save / onSaveResponse テスト (Issue #7)
+// =============================================
+
+test('window.__bridge__.save が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.save, 'function');
+});
+
+test('onSaveResponse が定義されている', () => {
+  assert.equal(typeof global.window.__bridge__.onSaveResponse, 'function');
+});
+
+test('onSaveResponse(true, ""): saveResponse success イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveResponse(true, '');
+
+  // Then
+  assert.ok(result !== null, 'saveResponse イベントが発火していない');
+  assert.equal(result.success, true);
+  assert.equal(result.message, '');
+});
+
+test('onSaveResponse(false, msg): saveResponse error イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveResponse(false, 'no file path');
+
+  // Then
+  assert.ok(result !== null, 'saveResponse イベントが発火していない');
+  assert.equal(result.success, false);
+  assert.equal(result.message, 'no file path');
+});

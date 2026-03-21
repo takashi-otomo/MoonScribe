@@ -60,6 +60,64 @@ pub fn bind_callback(w : WebView, name : String, fn_ : Int64) -> Unit {
   ffi_webview_bind(ptr, @utf8.encode(name), fn_, 0L)
 }
 
+// FuncRef を使ったクロージャ渡し（justjavac/webview/src/binding.mbt と同じパターン）
+#borrow(name)
+extern "C" fn ffi_webview_bind_closure(
+  w : Int64,
+  name : Bytes,
+  call_closure : FuncRef[(Bytes, Bytes, (Bytes, Bytes) -> Unit) -> Unit],
+  closure : (Bytes, Bytes) -> Unit
+) -> Unit = "webview_bind"
+
+#borrow(seq, result)
+extern "C" fn ffi_webview_return(
+  w : Int64,
+  seq : Bytes,
+  status : Int,
+  result : Bytes
+) -> Unit = "webview_return"
+
+///| MoonBit クロージャを JS→Native コールバックとして登録する。
+///  callback は (seq: Bytes, req: Bytes) -> Unit の形で呼ばれる。
+///  - seq: webview_return に渡す sequence ID
+///  - req: JS から送られた JSON 引数配列
+pub fn bind(w : WebView, name : String, callback : (Bytes, Bytes) -> Unit) -> Unit {
+  let WebView(ptr) = w
+  ffi_webview_bind_closure(
+    ptr,
+    @utf8.encode(name),
+    fn(id, req, f) { f(id, req) },
+    callback,
+  )
+}
+
+///| JS の Promise を解決する（webview_bind コールバック内から呼び出す）。
+///  seq: コールバックで受け取った sequence ID Bytes
+///  status: 0 = success, 1 = error
+///  result: JSON 形式の結果文字列
+pub fn return_response(
+  w : WebView,
+  seq : Bytes,
+  status : Int,
+  result : String
+) -> Unit {
+  let WebView(ptr) = w
+  ffi_webview_return(ptr, seq, status, @utf8.encode(result))
+}
+
+// ============================================================
+// 同期ファイル書き込み（save_io.c — POSIX I/O）
+// ============================================================
+
+#borrow(path, content)
+extern "C" fn ffi_save_file_sync(path : Bytes, content : Bytes) -> Int = "moonscribe_write_file_sync"
+
+///| ファイルを同期的に書き込む（webview_bind コールバック内で使用）。
+///  戻り値: 0 = 成功, -1 = オープン失敗, -2 = 書き込みエラー
+pub fn save_file_sync(path : String, content : String) -> Int {
+  ffi_save_file_sync(@utf8.encode(path), @utf8.encode(content))
+}
+
 ///| WebView のイベントループを起動する（ブロッキング）。
 pub fn run(w : WebView) -> Unit {
   let WebView(ptr) = w
