@@ -317,6 +317,17 @@ async fn main {
   g_file_path.val = file_path
   let initial_content = load_initial_content(file_path)
   let w = @ffi.create_webview(false)
+  let json_str = initial_content.to_json().stringify()
+  // Issue #32: webview_init でドキュメント生成時（<script> より確実に前）に初期コンテンツを退避する。
+  // eval_js はページロード後の非同期実行のためタイミングが保証されない。
+  // webview_init は set_html より前に呼ぶ必要がある。
+  //
+  // Security: webview_init は WKUserScript (AtDocumentStart) として直接 JS を実行する。
+  // HTML <script> タグ経由ではないため </script> による HTML インジェクションは発生しない。
+  // json_str は to_json().stringify() で生成した合法な JSON 文字列であり、
+  // 二重引用符・バックスラッシュ・制御文字はすべてエスケープ済みのため
+  // JavaScript 文字列リテラルとして安全に使用できる。
+  @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.set_html(w, web_html())
   // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
@@ -343,9 +354,5 @@ async fn main {
         }
     }
   })
-  let json_str = initial_content.to_json().stringify()
-  // Issue #32: window.__native__.setInitialContentOrQueue は web_html() の <script> で定義済み。
-  // window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
-  @ffi.eval_js(w, "window.__native__.setInitialContentOrQueue(\{json_str})")
   @ffi.run(w)
 }

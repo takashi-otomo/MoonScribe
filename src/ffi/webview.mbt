@@ -25,6 +25,9 @@ extern "C" fn ffi_webview_set_html(w : Int64, html : Bytes) -> Unit = "webview_s
 #borrow(js)
 extern "C" fn ffi_webview_eval(w : Int64, js : Bytes) -> Unit = "webview_eval"
 
+#borrow(js)
+extern "C" fn ffi_webview_init(w : Int64, js : Bytes) -> Unit = "webview_init"
+
 #borrow(name)
 extern "C" fn ffi_webview_bind(w : Int64, name : Bytes, fn_ : Int64, arg : Int64) -> Unit = "webview_bind"
 
@@ -45,6 +48,14 @@ pub fn create_webview(debug : Bool) -> WebView {
 pub fn set_html(w : WebView, html : String) -> Unit {
   let WebView(ptr) = w
   ffi_webview_set_html(ptr, @utf8.encode(html))
+}
+
+///| ページロード前に実行される初期化スクリプトを登録する。
+///  set_html/navigate より前に呼ぶ必要がある。
+///  ドキュメント生成時（<script> より前）に確実に実行される。
+pub fn init_js(w : WebView, js : String) -> Unit {
+  let WebView(ptr) = w
+  ffi_webview_init(ptr, @utf8.encode(js))
 }
 
 ///| WebView で JavaScript を評価する。
