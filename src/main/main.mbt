@@ -38,13 +38,19 @@ pub async fn load_initial_content(path : String?) -> String {
 }
 
 
-///| Returns the embedded HTML for the WebView (minimal 2-pane editor + preview).
+///| Returns the embedded HTML for the WebView (2-pane editor + Markdown preview).
 ///
 ///  Note: `web/index.html` + `web/app.js` + `web/styles.css` exist for:
-///    - JS unit testing (web/tests/bridge.test.js)
-///    - Future resource-loading support (Issue #5+)
+///    - JS unit testing (web/tests/)
+///    - Future resource-loading support
 ///  At runtime, this inline HTML is used for zero-dependency portability.
 ///  The two implementations must be kept functionally consistent.
+///
+///  Sync checklist (update both when changing either):
+///    - sanitizeHtml()  ↔  web/sanitize.js
+///    - renderMarkdown() ↔  web/preview.js
+///    - initEditor()     ↔  web/editor.js
+///    - CSS              ↔  web/styles.css
 fn web_html() -> String {
   [
     "<!DOCTYPE html>",
@@ -54,34 +60,71 @@ fn web_html() -> String {
     "<title>MoonScribe</title>",
     "<style>",
     "* { box-sizing: border-box; margin: 0; padding: 0; }",
-    "body { display: flex; height: 100vh; font-family: 'Courier New', monospace; background: #1e1e1e; color: #d4d4d4; }",
-    "#editor { flex: 1; padding: 1rem; background: #1e1e1e; color: #d4d4d4; border: none; border-right: 1px solid #333; outline: none; resize: none; font-size: 14px; line-height: 1.6; }",
-    "#preview { flex: 1; padding: 1rem; overflow-y: auto; background: #252526; }",
-    "#preview pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; }",
+    "html, body { height: 100%; overflow: hidden; }",
+    "body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e; color: #d4d4d4; }",
+    "#editor { flex: 1; padding: 1rem; background: #1e1e1e; color: #d4d4d4; border: none; border-right: 1px solid #333; outline: none; resize: none; font-size: 14px; line-height: 1.6; overflow-y: auto; }",
+    "#preview { flex: 1; padding: 1rem; overflow-y: auto; background: #1e1e1e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.8; font-size: 15px; }",
+    "#preview h1, #preview h2, #preview h3 { margin-top: 1.5rem; margin-bottom: 0.5rem; color: #e0e0e0; }",
+    "#preview p { margin-bottom: 1rem; }",
+    "#preview code { background: #2d2d2d; padding: 0.1em 0.3em; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 0.9em; }",
+    "#preview pre { background: #2d2d2d; padding: 1rem; border-radius: 4px; overflow-x: auto; margin-bottom: 1rem; white-space: pre-wrap; word-wrap: break-word; }",
+    "#preview pre code { background: none; padding: 0; }",
+    "#preview ul, #preview ol { margin-left: 1.5rem; margin-bottom: 1rem; }",
+    "#preview blockquote { border-left: 3px solid #555; padding-left: 1rem; color: #999; margin-bottom: 1rem; }",
+    "#preview a { color: #6ab0f5; }",
     "</style>",
     "</head>",
     "<body>",
-    "<textarea id=\"editor\" placeholder=\"Markdown を入力...\"></textarea>",
-    "<div id=\"preview\"></div>",
+    "<textarea id=\"editor\" aria-label=\"Markdown エディタ\" placeholder=\"Markdown を入力...\"></textarea>",
+    "<div id=\"preview\" role=\"complementary\" aria-label=\"プレビュー\"></div>",
     "<script>",
     "(function() {",
-    "  function updatePreview(text) {",
-    "    var pre = document.createElement('pre');",
-    "    pre.textContent = text;",
-    "    document.getElementById('preview').replaceChildren(pre);",
+    "  // sanitize.js と同期: <script> タグ・イベント属性・javascript: スキームを除去",
+    "  function sanitizeHtml(html) {",
+    "    if (!html) return '';",
+    "    var result = html.replace(/<script\\b[^<]*(?:(?!<\\/script>)<[^<]*)*<\\/script>/gi, '');",
+    "    result = result.replace(/\\s+on\\w+=\"[^\"]*\"/gi, '');",
+    "    result = result.replace(/\\s+on\\w+='[^']*'/gi, '');",
+    "    result = result.replace(/\\s+on\\w+=[^\\s>]*/gi, '');",
+    "    result = result.replace(/href=\"javascript:[^\"]*\"/gi, 'href=\"#\"');",
+    "    result = result.replace(/src=\"javascript:[^\"]*\"/gi, 'src=\"\"');",
+    "    return result;",
     "  }",
+    "  // preview.js と同期: 暫定 Markdown → HTML 変換（将来: src/lib/parser.mbt と一元化予定）",
+    "  function renderMarkdown(text) {",
+    "    if (!text) return '';",
+    "    var html = text",
+    "      .replace(/^### (.+)$/gm, '<h3>$1</h3>')",
+    "      .replace(/^## (.+)$/gm, '<h2>$1</h2>')",
+    "      .replace(/^# (.+)$/gm, '<h1>$1</h1>')",
+    "      .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')",
+    "      .replace(/\\*(.+?)\\*/g, '<em>$1</em>')",
+    "      .replace(/```[\\s\\S]*?```/g, function(m) {",
+    "        var code = m.slice(3, -3).replace(/^\\n/, '');",
+    "        return '<pre><code>' + code + '</code></pre>';",
+    "      })",
+    "      .replace(/`(.+?)`/g, '<code>$1</code>')",
+    "      .replace(/\\n{2,}/g, '</p><p>')",
+    "      .replace(/\\n/g, '<br>');",
+    "    html = '<p>' + html + '</p>';",
+    "    html = html.replace(/<p>(<h[1-6]>.*?<\\/h[1-6]>)<\\/p>/g, '$1');",
+    "    html = html.replace(/<p>(<pre>[\\s\\S]*?<\\/pre>)<\\/p>/g, '$1');",
+    "    return sanitizeHtml(html);",
+    "  }",
+    "  // bridge.js と同期",
     "  window.__bridge__ = {",
     "    setInitialContent: function(text) {",
     "      window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));",
     "    }",
     "  };",
+    "  // editor.js と同期",
     "  window.addEventListener('initialContent', function(e) {",
-    "    const editor = document.getElementById('editor');",
+    "    var editor = document.getElementById('editor');",
     "    editor.value = e.detail;",
-    "    updatePreview(e.detail);",
+    "    document.getElementById('preview').innerHTML = renderMarkdown(e.detail);",
     "  });",
     "  document.getElementById('editor').addEventListener('input', function() {",
-    "    updatePreview(this.value);",
+    "    document.getElementById('preview').innerHTML = renderMarkdown(this.value);",
     "  });",
     "})();",
     "</script>",
