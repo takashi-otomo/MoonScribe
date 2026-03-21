@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 // CustomEvent のモック（Node.js 環境用）- bridge.js をインポートする前に設定する
@@ -23,6 +23,13 @@ global.window = {
 
 // bridge.js を動的インポート（モック設定後に解決される）
 await import('../bridge.js');
+
+// 各テストの前にリスナーをリセットしてテストを独立させる
+beforeEach(() => {
+  for (const key of Object.keys(listeners)) {
+    listeners[key] = [];
+  }
+});
 
 test('window.__bridge__ が定義されている', () => {
   // Given / When: bridge.js のロード後
