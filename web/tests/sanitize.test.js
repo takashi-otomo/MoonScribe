@@ -144,6 +144,33 @@ describe('sanitizeHtml', () => {
     assert.ok(!result.includes('onclick'), '値なし onclick 属性が残っている');
   });
 
+  test('スペースなし onerror 属性（属性連続）を除去する', () => {
+    // Given: <img src="x"onerror="alert(1)"> — 属性間にスペースなし
+    const input = '<img src="x"onerror="alert(1)">';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onerror'), 'スペースなし onerror 属性が残っている');
+  });
+
+  test('スペースなし onerror 属性（クォートなし値）を除去する', () => {
+    // Given: クォートなし + スペースなし
+    const input = '<img src="x"onerror=alert(1)>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onerror'), 'クォートなし onerror 属性が残っている');
+  });
+
+  test('スペースなし onerror 属性（シングルクォート値）を除去する', () => {
+    // Given: シングルクォート + スペースなし
+    const input = "<img src='x'onerror='alert(1)'>";
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onerror'), 'シングルクォート onerror 属性が残っている');
+  });
+
   test('通常の HTML タグは保持する', () => {
     // Given
     const input = '<h1>Title</h1><p>Text</p><strong>Bold</strong><em>Italic</em>';
