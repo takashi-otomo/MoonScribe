@@ -77,6 +77,43 @@ describe('sanitizeHtml', () => {
     assert.ok(!result.includes('javascript:'), 'src の javascript: スキームが残っている');
   });
 
+  test('href="data:" を除去する', () => {
+    // Given
+    const input = '<a href="data:text/html,<script>alert(1)</script>">click</a>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('data:'), 'data: URI スキームが残っている');
+  });
+
+  test('href="vbscript:" を除去する', () => {
+    // Given
+    const input = '<a href="vbscript:evil()">click</a>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('vbscript:'), 'vbscript: スキームが残っている');
+  });
+
+  test('<style> タグを除去する', () => {
+    // Given
+    const input = '<style>body { background: red; }</style><p>text</p>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('<style>'), 'style タグが残っている');
+    assert.ok(result.includes('<p>text</p>'), 'p タグが消えた');
+  });
+
+  test('値なし on* 属性を除去する', () => {
+    // Given
+    const input = '<div onclick>click</div>';
+    // When
+    const result = sanitizeHtml(input);
+    // Then
+    assert.ok(!result.includes('onclick'), '値なし onclick 属性が残っている');
+  });
+
   test('通常の HTML タグは保持する', () => {
     // Given
     const input = '<h1>Title</h1><p>Text</p><strong>Bold</strong><em>Italic</em>';

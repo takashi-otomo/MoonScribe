@@ -10,15 +10,20 @@ export function sanitizeHtml(html) {
   // <script> タグを除去
   let result = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
 
-  // イベントハンドラ属性（on*）を除去
+  // <style> タグを除去（CSS injection 防止）
+  result = result.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
+
+  // イベントハンドラ属性（on*）を除去（値あり・値なし両方）
   result = result.replace(/\s+on\w+="[^"]*"/gi, '');
   result = result.replace(/\s+on\w+='[^']*'/gi, '');
   result = result.replace(/\s+on\w+=[^\s>]*/gi, '');
+  result = result.replace(/\s+on\w+(?=[\s>])/gi, '');
 
-  // javascript: スキームを除去
-  result = result.replace(/href="javascript:[^"]*"/gi, 'href="#"');
-  result = result.replace(/href='javascript:[^']*'/gi, "href='#'");
-  result = result.replace(/src="javascript:[^"]*"/gi, 'src=""');
+  // 危険な URI スキームを除去（javascript:, data:, vbscript:）
+  result = result.replace(/href="(?:javascript|data|vbscript):[^"]*"/gi, 'href="#"');
+  result = result.replace(/href='(?:javascript|data|vbscript):[^']*'/gi, "href='#'");
+  result = result.replace(/src="(?:javascript|data|vbscript):[^"]*"/gi, 'src=""');
+  result = result.replace(/src='(?:javascript|data|vbscript):[^']*'/gi, "src=''");
 
   return result;
 }
