@@ -44,6 +44,8 @@ function _sanitizeWithDom(html) {
     }
 
     // 許可タグ以外はアンラップ（テキスト内容を保持してタグのみ除去）
+    // el.replaceWith は WKWebView (macOS, WebKit = Safari 10+) で対応済み。
+    // ES5 互換が必要な src/main/main.mbt インライン版では DocumentFragment で等価実装。
     if (!_ALLOWED_TAGS.has(tag)) {
       el.replaceWith(...Array.from(el.childNodes));
       return;
