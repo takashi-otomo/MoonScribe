@@ -88,23 +88,26 @@ if [ -f "$PLIST" ]; then
     fi
   done
 
-  # 具体的な値の確認
-  if grep -A1 "<key>CFBundleIdentifier</key>" "$PLIST" | grep -q "<string>com.moonscribe.app</string>"; then
+  # 具体的な値の確認（PlistBuddy で XML 構造に依存せず検証）
+  IDENTIFIER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST" 2>/dev/null)
+  if [ "$IDENTIFIER" = "com.moonscribe.app" ]; then
     pass "CFBundleIdentifier が com.moonscribe.app に設定されている"
   else
-    fail "CFBundleIdentifier が com.moonscribe.app でない"
+    fail "CFBundleIdentifier が com.moonscribe.app でない (実際: ${IDENTIFIER:-''})"
   fi
 
-  if grep -A1 "<key>CFBundleName</key>" "$PLIST" | grep -q "<string>MoonScribe</string>"; then
+  NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$PLIST" 2>/dev/null)
+  if [ "$NAME" = "MoonScribe" ]; then
     pass "CFBundleName が MoonScribe に設定されている"
   else
-    fail "CFBundleName が MoonScribe でない"
+    fail "CFBundleName が MoonScribe でない (実際: ${NAME:-''})"
   fi
 
-  if grep -A1 "<key>CFBundleExecutable</key>" "$PLIST" | grep -q "<string>MoonScribe</string>"; then
+  EXECUTABLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST" 2>/dev/null)
+  if [ "$EXECUTABLE" = "MoonScribe" ]; then
     pass "CFBundleExecutable が MoonScribe に設定されている"
   else
-    fail "CFBundleExecutable が MoonScribe でない"
+    fail "CFBundleExecutable が MoonScribe でない (実際: ${EXECUTABLE:-''})"
   fi
 else
   fail "Info.plist が存在しない"

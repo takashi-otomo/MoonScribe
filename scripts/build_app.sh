@@ -10,6 +10,7 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_ROOT"
 
 APP="MoonScribe.app"
+VERSION="0.1.0"
 BINARY_SRC="_build/native/release/build/src/main/main.exe"
 
 DYLIB_DIR=".mooncakes/justjavac/webview/lib"
@@ -54,11 +55,9 @@ chmod +x "$APP/Contents/MacOS/MoonScribe"
 cp "$DYLIB_DIR/libwebview.0.12.0.dylib" "$APP/Contents/Frameworks/"
 ln -sf libwebview.0.12.0.dylib "$APP/Contents/Frameworks/libwebview.0.12.dylib"
 ln -sf libwebview.0.12.dylib   "$APP/Contents/Frameworks/libwebview.dylib"
-if ! install_name_tool \
+install_name_tool \
   -rpath "$MOON_RPATH" "$BUNDLE_RPATH" \
-  "$APP/Contents/MacOS/MoonScribe" 2>/dev/null; then
-  echo "警告: rpath 修正に失敗 (moon.pkg.json の cc-link-flags との不整合の可能性)" >&2
-fi
+  "$APP/Contents/MacOS/MoonScribe"
 
 # ---- 5. web リソースを配置（tests/ と package.json を除く）----
 find web -maxdepth 1 -type f \( -name "*.html" -o -name "*.js" -o -name "*.css" \) -exec cp {} "$APP/Contents/Resources/web/" \;
@@ -69,7 +68,7 @@ if [ -f "$ICON_SRC" ]; then
 fi
 
 # ---- 7. Info.plist を生成 ----
-cat > "$APP/Contents/Info.plist" << 'EOF'
+cat > "$APP/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -82,9 +81,9 @@ cat > "$APP/Contents/Info.plist" << 'EOF'
   <key>CFBundleExecutable</key>
   <string>MoonScribe</string>
   <key>CFBundleVersion</key>
-  <string>0.1.0</string>
+  <string>${VERSION}</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
+  <string>${VERSION}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleIconFile</key>
