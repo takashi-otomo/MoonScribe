@@ -89,13 +89,19 @@ if [ -f "$PLIST" ]; then
   done
 
   # 具体的な値の確認
-  if grep -A1 "<key>CFBundleIdentifier</key>" "$PLIST" | grep -q "com.moonscribe.app"; then
+  if grep -A1 "<key>CFBundleIdentifier</key>" "$PLIST" | grep -q "<string>com.moonscribe.app</string>"; then
     pass "CFBundleIdentifier が com.moonscribe.app に設定されている"
   else
     fail "CFBundleIdentifier が com.moonscribe.app でない"
   fi
 
-  if grep -A1 "<key>CFBundleExecutable</key>" "$PLIST" | grep -q "MoonScribe"; then
+  if grep -A1 "<key>CFBundleName</key>" "$PLIST" | grep -q "<string>MoonScribe</string>"; then
+    pass "CFBundleName が MoonScribe に設定されている"
+  else
+    fail "CFBundleName が MoonScribe でない"
+  fi
+
+  if grep -A1 "<key>CFBundleExecutable</key>" "$PLIST" | grep -q "<string>MoonScribe</string>"; then
     pass "CFBundleExecutable が MoonScribe に設定されている"
   else
     fail "CFBundleExecutable が MoonScribe でない"
