@@ -10,5 +10,11 @@
     "moonbitlang/async",
     "moonbitlang/async/fs"
   ],
-  "is-main": true
+  "is-main": true,
+  "supported-targets": "native",
+  "link": {
+    "native": {
+      "cc-link-flags": ".mooncakes/justjavac/webview/lib/libwebview.0.12.0.dylib -Wl,-rpath,@executable_path/../../../../../../lib"
+    }
+  }
 }
