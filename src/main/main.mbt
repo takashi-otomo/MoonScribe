@@ -317,6 +317,11 @@ async fn main {
   g_file_path.val = file_path
   let initial_content = load_initial_content(file_path)
   let w = @ffi.create_webview(false)
+  let json_str = initial_content.to_json().stringify()
+  // Issue #32: webview_init でドキュメント生成時（<script> より確実に前）に初期コンテンツを退避する。
+  // eval_js はページロード後の非同期実行のためタイミングが保証されない。
+  // webview_init は set_html より前に呼ぶ必要がある。
+  @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.set_html(w, web_html())
   // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
@@ -343,10 +348,5 @@ async fn main {
         }
     }
   })
-  let json_str = initial_content.to_json().stringify()
-  // Issue #32: eval_js は <script> 実行前に走る場合がある（Race Condition）。
-  // window.__pendingInitContent__ へのプロパティ代入はグローバルオブジェクトへの単純な代入であり、
-  // <script> 実行前でも安全。DOMContentLoaded ハンドラが window.__bridge__ 経由で処理する。
-  @ffi.eval_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.run(w)
 }
