@@ -29,37 +29,42 @@ moon-scribe README.md
 git clone https://github.com/motowo/MoonScribe.git
 cd MoonScribe
 
-# 依存関係の取得
+# 依存関係の取得（WebView ネイティブライブラリを含む）
+moon add justjavac/webview
 moon update
 
-# ビルド
-moon build
+# ビルド（native ターゲット必須）
+moon build --target native
 ```
+
+> **注意**: `moon add justjavac/webview` を実行すると `.mooncakes/justjavac/webview/lib/` に
+> WebView ネイティブライブラリが展開されます。`lib/libwebview.0.12.dylib` シンボリックリンクが
+> このライブラリを参照しているため、この手順をスキップするとビルドが失敗します。
 
 ## 使い方
 
 ```bash
 # ファイルを指定して起動
-moon run src/main -- path/to/file.md
+moon run src/main --target native -- path/to/file.md
 
 # 引数なしで起動（新規ファイル）
-moon run src/main
+moon run src/main --target native
 ```
 
 ## 開発
 
 ```bash
-# 型チェック・静的解析
-moon check
+# 型チェック・静的解析（native ターゲット）
+moon check --target native
 
-# テスト実行
-moon test
+# テスト実行（native ターゲット）
+moon test --target native
 
 # JS テスト（web/ フロントエンド）
 node --test web/tests/
 
 # ビルド
-moon build
+moon build --target native
 ```
 
 ## プロジェクト構成
