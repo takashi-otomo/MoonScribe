@@ -1,18 +1,8 @@
-import './bridge.js'; // side-effect: sets up window.__bridge__
+import './bridge.js';
+import { initEditor } from './editor.js';
+import { updatePreview } from './preview.js';
 
-function updatePreview(text) {
-  const preview = document.getElementById('preview');
-  const pre = document.createElement('pre');
-  pre.textContent = text;
-  preview.replaceChildren(pre);
-}
+const editorEl = document.getElementById('editor');
+const previewEl = document.getElementById('preview');
 
-window.addEventListener('initialContent', function(e) {
-  const editor = document.getElementById('editor');
-  editor.value = e.detail;
-  updatePreview(e.detail);
-});
-
-document.getElementById('editor').addEventListener('input', function() {
-  updatePreview(this.value);
-});
+initEditor(editorEl, (text) => updatePreview(previewEl, text));
