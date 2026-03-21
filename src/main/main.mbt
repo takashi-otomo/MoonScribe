@@ -270,10 +270,11 @@ async fn main {
   @ffi.bind(w, "save", fn(seq, req) {
     match g_file_path.val {
       // 引数なし起動: ファイルパスなし → クラッシュせずエラー通知
-      None => respond_save_error(w, seq, "no file path")
+      None =>
+        respond_save_error(w, seq, "ファイルパスが指定されていません。ファイルを開いてから保存してください。")
       Some(path) =>
         match parse_save_req(req) {
-          None => respond_save_error(w, seq, "parse error")
+          None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
           Some(content) => {
             let ret = @ffi.save_file_sync(path, content)
             if ret == 0 {
