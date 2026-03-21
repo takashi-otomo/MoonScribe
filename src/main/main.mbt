@@ -55,6 +55,21 @@ pub fn escape_js_str(s : String) -> String {
   .replace(old="\r", new="\\r")
 }
 
+///| save コールバックの成功レスポンスを WebView に送信する。
+fn respond_save_ok(w : @ffi.WebView, seq : Bytes) -> Unit {
+  @ffi.return_response(w, seq, 0, "{}")
+  @ffi.eval_js(w, "window.__bridge__.onSaveResponse(true,'')")
+}
+
+///| save コールバックのエラーレスポンスを WebView に送信する。
+fn respond_save_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
+  @ffi.return_response(w, seq, 1, "\"error\"")
+  @ffi.eval_js(
+    w,
+    "window.__bridge__.onSaveResponse(false,'\{escape_js_str(msg)}')",
+  )
+}
+
 ///| webview_bind コールバックの req (Bytes) から最初の文字列引数を取り出す。
 ///  req の形式: ["content text"] (JSON 配列)
 ///  JSON parse に失敗した場合は None を返す。
@@ -254,33 +269,22 @@ async fn main {
   // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
     match g_file_path.val {
-      None => {
-        // 引数なし起動: ファイルパスなし → クラッシュせずエラー通知
-        @ffi.return_response(w, seq, 1, "\"no file path\"")
-        @ffi.eval_js(w, "window.__bridge__.onSaveResponse(false,'no file path')")
-      }
+      // 引数なし起動: ファイルパスなし → クラッシュせずエラー通知
+      None => respond_save_error(w, seq, "no file path")
       Some(path) =>
         match parse_save_req(req) {
-          None => {
-            @ffi.return_response(w, seq, 1, "\"parse error\"")
-            @ffi.eval_js(w, "window.__bridge__.onSaveResponse(false,'parse error')")
-          }
+          None => respond_save_error(w, seq, "parse error")
           Some(content) => {
             let ret = @ffi.save_file_sync(path, content)
             if ret == 0 {
-              @ffi.return_response(w, seq, 0, "{}")
-              @ffi.eval_js(w, "window.__bridge__.onSaveResponse(true,'')")
+              respond_save_ok(w, seq)
             } else {
               let msg = if ret == -1 {
                 "ファイルを開けません"
               } else {
                 "書き込みエラー"
               }
-              @ffi.return_response(w, seq, 1, "\"write error\"")
-              @ffi.eval_js(
-                w,
-                "window.__bridge__.onSaveResponse(false,'\{escape_js_str(msg)}')",
-              )
+              respond_save_error(w, seq, msg)
             }
           }
         }
