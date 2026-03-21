@@ -99,10 +99,11 @@ fn parse_save_req(req : Bytes) -> String? {
 ///  The two implementations must be kept functionally consistent.
 ///
 ///  Sync checklist (update both when changing either):
-///    - sanitizeHtml()  ↔  web/sanitize.js
-///    - renderMarkdown() ↔  web/preview.js
-///    - initEditor()     ↔  web/editor.js
-///    - CSS              ↔  web/styles.css
+///    - sanitizeHtml()           ↔  web/sanitize.js
+///    - renderMarkdown()         ↔  web/preview.js
+///    - initEditor()             ↔  web/editor.js
+///    - CSS                      ↔  web/styles.css
+///    - DOMContentLoaded handler ↔  web/bridge.js (Issue #30 + #32: _pendingContent / __pendingInitContent__)
 pub fn web_html() -> String {
   [
     "<!DOCTYPE html>",
@@ -260,8 +261,14 @@ pub fn web_html() -> String {
     "      }",
     "    }",
     "  };",
-    "  // Issue #30: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
+    "  // Issue #30 + #32: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
+    "  // #32: window.__bridge__ 未定義前に eval_js が呼ばれた場合（__pendingInitContent__）",
+    "  // #30: readyState 'loading' 中に setInitialContent が呼ばれた場合（_pendingContent）",
     "  document.addEventListener('DOMContentLoaded', function() {",
+    "    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {",
+    "      window.__bridge__.setInitialContent(window.__pendingInitContent__);",
+    "      window.__pendingInitContent__ = null;",
+    "    }",
     "    if (_pendingContent != null) {",
     "      window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));",
     "      _pendingContent = null;",
@@ -325,6 +332,13 @@ async fn main {
     }
   })
   let json_str = initial_content.to_json().stringify()
-  @ffi.eval_js(w, "window.__bridge__.setInitialContent(\{json_str})")
+  // Issue #32: window.__bridge__ が未定義のタイミングで eval_js が呼ばれる場合の対策
+  // set_html() は非同期ナビゲーションを開始するため、eval_js 実行時点では <script> が未実行の場合がある。
+  // window.__bridge__ が定義済みなら即座に setInitialContent を呼び、
+  // 未定義なら __pendingInitContent__ に退避して DOMContentLoaded 後に処理する。
+  @ffi.eval_js(
+    w,
+    "(function(c){if(window.__bridge__){window.__bridge__.setInitialContent(c);}else{window.__pendingInitContent__=c;}})(\{json_str})",
+  )
   @ffi.run(w)
 }

@@ -47,9 +47,15 @@ window.__bridge__ = {
   },
 };
 
-// Issue #30: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する
+// Issue #30 + #32: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する
+// #32: window.__bridge__ 未定義前に eval_js が呼ばれた場合（window.__pendingInitContent__）
+// #30: readyState 'loading' 中に setInitialContent が呼ばれた場合（_pendingContent）
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
+      window.__bridge__.setInitialContent(window.__pendingInitContent__);
+      window.__pendingInitContent__ = null;
+    }
     if (_pendingContent != null) {
       window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));
       _pendingContent = null;
