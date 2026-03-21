@@ -34,4 +34,14 @@ export function initEditor(editorEl, onContentChange) {
   editorEl.addEventListener('input', () => {
     debouncedChange(editorEl.value);
   });
+
+  // Cmd+S でエディタ内容を Native に保存 (Issue #7)
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey && e.key === 's') {
+      e.preventDefault();
+      if (window.__bridge__ && typeof window.__bridge__.save === 'function') {
+        window.__bridge__.save(editorEl.value);
+      }
+    }
+  });
 }

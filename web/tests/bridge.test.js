@@ -84,3 +84,69 @@ test('setInitialContent: 改行・特殊文字を含む内容が正しく渡さ�
   // Then
   assert.equal(received, content);
 });
+
+// =============================================
+// save / onSaveResponse テスト (Issue #7)
+// =============================================
+
+test('window.__bridge__.save が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.save, 'function');
+});
+
+test('onSaveResponse が定義されている', () => {
+  assert.equal(typeof global.window.__bridge__.onSaveResponse, 'function');
+});
+
+test('onSaveResponse(true, ""): saveResponse success イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveResponse(true, '');
+
+  // Then
+  assert.ok(result !== null, 'saveResponse イベントが発火していない');
+  assert.equal(result.success, true);
+  assert.equal(result.message, '');
+});
+
+// P1-1: save が window.save（webview_bind で登録された Native 関数）を呼ぶことの確認
+test('save: window.save がコンテンツで呼び出される', () => {
+  // Given
+  let savedContent = null;
+  global.window.save = (content) => { savedContent = content; };
+
+  // When
+  global.window.__bridge__.save('# Hello World');
+
+  // Then
+  assert.equal(savedContent, '# Hello World');
+  delete global.window.save;
+});
+
+test('save: window.save が存在しなくてもクラッシュしない', () => {
+  // Given: window.save は未定義（webview_bind 前の状態）
+  delete global.window.save;
+
+  // Then: 例外がスローされないこと
+  assert.doesNotThrow(() => {
+    global.window.__bridge__.save('# Content');
+  });
+});
+
+test('onSaveResponse(false, msg): saveResponse error イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveResponse(false, 'no file path');
+
+  // Then
+  assert.ok(result !== null, 'saveResponse イベントが発火していない');
+  assert.equal(result.success, false);
+  assert.equal(result.message, 'no file path');
+});

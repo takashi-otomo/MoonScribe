@@ -1,12 +1,19 @@
 ///|
 /// Entry point for MoonScribe (src/main/main.mbt)
 /// Issue #4: CLI 起動・ファイル読み込み・WebView 起動
+/// Issue #7: JS→Native 保存 Bridge (Cmd+S)
 ///
 /// Responsibilities:
 ///   1. Parse CLI args via @env.args()
 ///   2. Load file content via @lib.read_file() (async)
 ///   3. Launch WebView via @ffi.*
 ///   4. Send initial content to JS via eval_js()
+///   5. Register save callback via @ffi.bind()
+
+/// グローバルなファイルパス（webview_bind コールバックから参照するため）
+/// bind は FuncRef 経由でクロージャをキャプチャできるが、async fn main の
+/// ローカル変数を使うと生存期間の問題が生じるため Ref で保持する（Issue #7 P0-1 設計）
+let g_file_path : Ref[String?] = { val: None }
 
 ///| Extract file path from CLI args.
 ///  args[0] is the program name (skipped); args[1] is the file path.
@@ -37,6 +44,51 @@ pub async fn load_initial_content(path : String?) -> String {
   }
 }
 
+
+///| JS シングルクォート文字列内で安全に使えるよう文字をエスケープする。
+///  eval_js() で onSaveResponse に渡すエラーメッセージに使用する。
+pub fn escape_js_str(s : String) -> String {
+  // バックスラッシュを先にエスケープし、次にシングルクォートをエスケープする
+  s.replace(old="\\", new="\\\\")
+  .replace(old="'", new="\\'")
+  .replace(old="\n", new="\\n")
+  .replace(old="\r", new="\\r")
+}
+
+///| save コールバックの成功レスポンスを WebView に送信する。
+fn respond_save_ok(w : @ffi.WebView, seq : Bytes) -> Unit {
+  @ffi.return_response(w, seq, 0, "{}")
+  @ffi.eval_js(w, "window.__bridge__.onSaveResponse(true,'')")
+}
+
+///| save コールバックのエラーレスポンスを WebView に送信する。
+fn respond_save_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
+  @ffi.return_response(w, seq, 1, "\"error\"")
+  @ffi.eval_js(
+    w,
+    "window.__bridge__.onSaveResponse(false,'\{escape_js_str(msg)}')",
+  )
+}
+
+///| webview_bind コールバックの req (Bytes) から最初の文字列引数を取り出す。
+///  req の形式: ["content text"] (JSON 配列)
+///  JSON parse に失敗した場合は None を返す。
+fn parse_save_req(req : Bytes) -> String? {
+  let req_str = try {
+    @utf8.decode(req)
+  } catch {
+    _ => return None
+  }
+  let json = try {
+    @json.parse(req_str)
+  } catch {
+    _ => return None
+  }
+  match json {
+    Array([String(s)]) => Some(s)
+    _ => None
+  }
+}
 
 ///| Returns the embedded HTML for the WebView (2-pane editor + Markdown preview).
 ///
@@ -72,11 +124,16 @@ fn web_html() -> String {
     "#preview ul, #preview ol { margin-left: 1.5rem; margin-bottom: 1rem; }",
     "#preview blockquote { border-left: 3px solid #555; padding-left: 1rem; color: #999; margin-bottom: 1rem; }",
     "#preview a { color: #6ab0f5; }",
+    "#toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; pointer-events: none; }",
+    ".toast { background: #4caf50; color: #fff; padding: 10px 16px; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4); font-family: -apple-system, sans-serif; font-size: 13px; opacity: 0; animation: toast-in .2s ease forwards; pointer-events: auto; }",
+    ".toast.toast-error { background: #e53935; }",
+    "@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }",
     "</style>",
     "</head>",
     "<body>",
     "<textarea id=\"editor\" aria-label=\"Markdown エディタ\" placeholder=\"Markdown を入力...\"></textarea>",
     "<div id=\"preview\" role=\"complementary\" aria-label=\"プレビュー\"></div>",
+    "<div id=\"toast-container\"></div>",
     "<script>",
     "(function() {",
     "  // sanitize.js と同期: HTML 特殊文字をエンティティにエスケープ（コードブロック・インラインコード用）",
@@ -150,12 +207,40 @@ fn web_html() -> String {
     "      timer = setTimeout(function() { fn.apply(context, args); }, delay);",
     "    };",
     "  }",
-    "  // bridge.js と同期",
+    "  // bridge.js と同期: showToast, setInitialContent, onSaveResponse",
+    "  var toastContainer = document.getElementById('toast-container');",
+    "  function showToast(msg, type) {",
+    "    var t = document.createElement('div');",
+    "    t.className = 'toast' + (type === 'error' ? ' toast-error' : '');",
+    "    t.textContent = msg;",
+    "    toastContainer.appendChild(t);",
+    "    setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 3000);",
+    "  }",
     "  window.__bridge__ = {",
     "    setInitialContent: function(text) {",
     "      window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));",
+    "    },",
+    "    save: function(content) {",
+    "      // webview_bind('save', ...) により window.save が Native に登録されている",
+    "      if (typeof window.save === 'function') { window.save(content); }",
+    "    },",
+    "    onSaveResponse: function(success, message) {",
+    "      window.dispatchEvent(new CustomEvent('saveResponse', { detail: { success: success, message: message } }));",
+    "      if (success) {",
+    "        showToast('保存しました', 'success');",
+    "        document.title = 'MoonScribe \u2014 保存済み';",
+    "      } else {",
+    "        showToast('保存失敗: ' + message, 'error');",
+    "      }",
     "    }",
     "  };",
+    "  // editor.js と同期: Cmd+S 保存ショートカット",
+    "  document.addEventListener('keydown', function(e) {",
+    "    if (e.metaKey && e.key === 's') {",
+    "      e.preventDefault();",
+    "      window.__bridge__.save(document.getElementById('editor').value);",
+    "    }",
+    "  });",
     "  // editor.js と同期",
     "  window.addEventListener('initialContent', function(e) {",
     "    var editor = document.getElementById('editor');",
@@ -176,9 +261,36 @@ fn web_html() -> String {
 async fn main {
   let args = @env.args()
   let file_path = extract_file_path(args)
+  // グローバル Ref にファイルパスを保存（save callback から参照するため）
+  g_file_path.val = file_path
   let initial_content = load_initial_content(file_path)
   let w = @ffi.create_webview(false)
   @ffi.set_html(w, web_html())
+  // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
+  @ffi.bind(w, "save", fn(seq, req) {
+    match g_file_path.val {
+      // 引数なし起動: ファイルパスなし → クラッシュせずエラー通知
+      None =>
+        respond_save_error(w, seq, "ファイルパスが指定されていません。ファイルを開いてから保存してください。")
+      Some(path) =>
+        match parse_save_req(req) {
+          None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
+          Some(content) => {
+            let ret = @ffi.save_file_sync(path, content)
+            if ret == 0 {
+              respond_save_ok(w, seq)
+            } else {
+              let msg = if ret == -1 {
+                "ファイルを開けません"
+              } else {
+                "書き込みエラー"
+              }
+              respond_save_error(w, seq, msg)
+            }
+          }
+        }
+    }
+  })
   let json_str = initial_content.to_json().stringify()
   @ffi.eval_js(w, "window.__bridge__.setInitialContent(\{json_str})")
   @ffi.run(w)

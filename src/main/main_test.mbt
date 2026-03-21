@@ -95,3 +95,39 @@ async test "load_initial_content: 日本語コンテンツを正しく読み込�
   try @fs.remove(path) catch { _ => () }
   assert_eq(result, content)
 }
+
+// =============================================
+// escape_js_str のテスト (Issue #7)
+// =============================================
+
+test "escape_js_str: 通常文字列はそのまま返す" {
+  // Given / When / Then
+  assert_eq(escape_js_str("hello world"), "hello world")
+}
+
+test "escape_js_str: 空文字はそのまま返す" {
+  assert_eq(escape_js_str(""), "")
+}
+
+test "escape_js_str: シングルクォートをエスケープする" {
+  // Given: JS シングルクォート文字列内で使われる場合に必要
+  assert_eq(escape_js_str("it's"), "it\\'s")
+}
+
+test "escape_js_str: バックスラッシュをエスケープする" {
+  // Given: バックスラッシュは先にエスケープしないと二重エスケープになる
+  assert_eq(escape_js_str("a\\b"), "a\\\\b")
+}
+
+test "escape_js_str: 複合ケース（バックスラッシュとシングルクォート）" {
+  assert_eq(escape_js_str("it\\'s"), "it\\\\\\'s")
+}
+
+test "escape_js_str: 改行文字をエスケープする" {
+  // Given: eval_js に渡すエラーメッセージが改行を含む場合に JS 構文エラーになるのを防ぐ
+  assert_eq(escape_js_str("line1\nline2"), "line1\\nline2")
+}
+
+test "escape_js_str: キャリッジリターンをエスケープする" {
+  assert_eq(escape_js_str("line1\rline2"), "line1\\rline2")
+}

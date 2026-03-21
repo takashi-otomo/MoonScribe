@@ -92,3 +92,41 @@ body {
 #preview a {
   color: #6ab0f5;
 }
+
+/* Toast notifications (Issue #7) */
+#toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.toast {
+  background: #4caf50;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  opacity: 0;
+  animation: toast-in 0.2s ease forwards;
+  pointer-events: auto;
+}
+
+.toast.toast-error {
+  background: #e53935;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
