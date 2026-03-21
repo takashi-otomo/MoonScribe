@@ -70,10 +70,16 @@ fn web_html() -> String {
     "    pre.textContent = text;",
     "    document.getElementById('preview').replaceChildren(pre);",
     "  }",
-    "  window.setInitialContent = function(content) {",
-    "    document.getElementById('editor').value = content;",
-    "    updatePreview(content);",
+    "  window.__bridge__ = {",
+    "    setInitialContent: function(text) {",
+    "      window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));",
+    "    }",
     "  };",
+    "  window.addEventListener('initialContent', function(e) {",
+    "    const editor = document.getElementById('editor');",
+    "    editor.value = e.detail;",
+    "    updatePreview(e.detail);",
+    "  });",
     "  document.getElementById('editor').addEventListener('input', function() {",
     "    updatePreview(this.value);",
     "  });",
@@ -90,9 +96,7 @@ async fn main {
   let initial_content = load_initial_content(file_path)
   let w = @ffi.create_webview(false)
   @ffi.set_html(w, web_html())
-  if initial_content != "" {
-    let json_str = initial_content.to_json().stringify()
-    @ffi.eval_js(w, "window.setInitialContent(\{json_str})")
-  }
+  let json_str = initial_content.to_json().stringify()
+  @ffi.eval_js(w, "window.__bridge__.setInitialContent(\{json_str})")
   @ffi.run(w)
 }

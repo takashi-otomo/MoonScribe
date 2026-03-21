@@ -1,4 +1,4 @@
-import { setInitialContent } from './bridge.js';
+import './bridge.js'; // side-effect: sets up window.__bridge__
 
 function updatePreview(text) {
   const preview = document.getElementById('preview');
@@ -7,11 +7,11 @@ function updatePreview(text) {
   preview.replaceChildren(pre);
 }
 
-// Expose bridge function to native layer via window
-window.setInitialContent = function(content) {
-  setInitialContent(content);
-  updatePreview(content);
-};
+window.addEventListener('initialContent', function(e) {
+  const editor = document.getElementById('editor');
+  editor.value = e.detail;
+  updatePreview(e.detail);
+});
 
 document.getElementById('editor').addEventListener('input', function() {
   updatePreview(this.value);
