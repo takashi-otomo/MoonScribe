@@ -49,4 +49,24 @@ describe('renderMarkdown', () => {
     // Then
     assert.ok(!result.includes('<script>'), 'script タグがサニタイズされていない');
   });
+
+  test('コードブロック内の <script> タグが HTML エスケープされる', () => {
+    // Given: コードブロック内に XSS ペイロード
+    const input = '```\n<script>alert("xss")</script>\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then: タグとして解釈されず、エスケープ済みテキストとして残ること
+    assert.ok(!result.includes('<script>'), 'script タグがそのまま残っている');
+    assert.ok(result.includes('&lt;script&gt;'), 'エスケープされた文字列が見つからない');
+  });
+
+  test('インラインコード内の <img onerror> が HTML エスケープされる', () => {
+    // Given: インラインコード内に XSS ペイロード
+    const input = '`<img src=x onerror=alert(1)>`';
+    // When
+    const result = renderMarkdown(input);
+    // Then: タグとして解釈されず、エスケープ済みテキストとして残ること
+    assert.ok(!result.includes('<img'), 'img タグがそのまま残っている');
+    assert.ok(result.includes('&lt;img'), 'エスケープされた文字列が見つからない');
+  });
 });

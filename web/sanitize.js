@@ -1,5 +1,24 @@
 /**
- * web/sanitize.js — HTML サニタイズ（純粋関数）
+ * web/sanitize.js — HTML エスケープ・サニタイズ（純粋関数）
+ */
+
+/**
+ * HTML 特殊文字をエンティティにエスケープする（純粋関数）。
+ * コードブロック・インラインコード等、テキストをリテラルとして表示する箇所に使用。
+ * @param {string} text - エスケープ対象のテキスト
+ * @returns {string} エスケープ済みのテキスト
+ */
+export function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+/**
+ * 危険な HTML タグ・属性・URI スキームを除去する（純粋関数）。
  * すべての innerHTML 挿入前に通すこと。
  * @param {string} html - サニタイズ対象の HTML 文字列
  * @returns {string} サニタイズ済みの HTML 文字列

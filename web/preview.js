@@ -5,7 +5,7 @@
  * 将来的に src/lib/parser.mbt (MoonBit ネイティブパーサー) との一元化を
  * 検討してください（Bridge 経由での変換要求に移行）。
  */
-import { sanitizeHtml } from './sanitize.js';
+import { sanitizeHtml, escapeHtml } from './sanitize.js';
 
 /**
  * Markdown テキストを HTML 文字列に変換する（純粋関数）。
@@ -23,13 +23,13 @@ export function renderMarkdown(text) {
     // 太字・斜体
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    // コードブロック
+    // コードブロック（コード内容を escapeHtml でエスケープしてから挿入）
     .replace(/```[\s\S]*?```/g, (m) => {
       const code = m.slice(3, -3).replace(/^\n/, '');
-      return `<pre><code>${code}</code></pre>`;
+      return `<pre><code>${escapeHtml(code)}</code></pre>`;
     })
-    // インラインコード
-    .replace(/`(.+?)`/g, '<code>$1</code>')
+    // インラインコード（コード内容を escapeHtml でエスケープしてから挿入）
+    .replace(/`(.+?)`/g, (_, code) => `<code>${escapeHtml(code)}</code>`)
     // 段落（空行区切り）
     .replace(/\n{2,}/g, '</p><p>')
     .replace(/\n/g, '<br>');
