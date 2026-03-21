@@ -4,9 +4,14 @@
   padding: 0;
 }
 
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   display: flex;
-  height: 100vh;
   font-family: 'Courier New', monospace;
   background: #1e1e1e;
   color: #d4d4d4;
@@ -23,18 +28,67 @@ body {
   resize: none;
   font-size: 14px;
   line-height: 1.6;
+  overflow-y: auto;
 }
 
 #preview {
   flex: 1;
   padding: 1rem;
   overflow-y: auto;
-  background: #252526;
+  background: #1e1e1e;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.8;
+  font-size: 15px;
+}
+
+#preview h1,
+#preview h2,
+#preview h3 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: #e0e0e0;
+}
+
+#preview p {
+  margin-bottom: 1rem;
+}
+
+#preview code {
+  background: #2d2d2d;
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9em;
 }
 
 #preview pre {
+  background: #2d2d2d;
+  padding: 1rem;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin-bottom: 1rem;
   white-space: pre-wrap;
   word-wrap: break-word;
-  font-family: inherit;
-  line-height: 1.6;
+}
+
+#preview pre code {
+  background: none;
+  padding: 0;
+}
+
+#preview ul,
+#preview ol {
+  margin-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+#preview blockquote {
+  border-left: 3px solid #555;
+  padding-left: 1rem;
+  color: #999;
+  margin-bottom: 1rem;
+}
+
+#preview a {
+  color: #6ab0f5;
 }
