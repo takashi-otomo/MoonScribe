@@ -12,15 +12,11 @@ cd "$PROJECT_ROOT"
 APP="MoonScribe.app"
 BINARY_SRC="_build/native/release/build/src/main/main.exe"
 
-# dylib を動的に解決（バージョン番号に依存しない）
-DYLIB_SRC=$(ls .mooncakes/justjavac/webview/lib/ 2>/dev/null \
-  | grep -E '^libwebview\.[0-9]+\.[0-9]+\.[0-9]+\.dylib$' \
-  | head -1)
-if [ -z "$DYLIB_SRC" ]; then
-  echo "エラー: .mooncakes/justjavac/webview/lib/ に libwebview dylib が見つからない" >&2
+DYLIB_DIR=".mooncakes/justjavac/webview/lib"
+if [ -z "$(ls "$DYLIB_DIR"/*.dylib 2>/dev/null)" ]; then
+  echo "エラー: $DYLIB_DIR に libwebview dylib が見つからない" >&2
   exit 1
 fi
-DYLIB_SRC=".mooncakes/justjavac/webview/lib/$DYLIB_SRC"
 
 ICON_SRC="resources/AppIcon.icns"
 
@@ -53,7 +49,11 @@ cp "$BINARY_SRC" "$APP/Contents/MacOS/MoonScribe"
 chmod +x "$APP/Contents/MacOS/MoonScribe"
 
 # ---- 4. WebView dylib を配置し rpath を修正 ----
-cp "$DYLIB_SRC" "$APP/Contents/Frameworks/"
+# libwebview.0.12.dylib と libwebview.dylib はテキストファイル（moon のリダイレクト）のため
+# 実体の libwebview.0.12.0.dylib のみコピーし、シンボリックリンクを作成する
+cp "$DYLIB_DIR/libwebview.0.12.0.dylib" "$APP/Contents/Frameworks/"
+ln -sf libwebview.0.12.0.dylib "$APP/Contents/Frameworks/libwebview.0.12.dylib"
+ln -sf libwebview.0.12.dylib   "$APP/Contents/Frameworks/libwebview.dylib"
 if ! install_name_tool \
   -rpath "$MOON_RPATH" "$BUNDLE_RPATH" \
   "$APP/Contents/MacOS/MoonScribe" 2>/dev/null; then
@@ -61,7 +61,7 @@ if ! install_name_tool \
 fi
 
 # ---- 5. web リソースを配置（tests/ と package.json を除く）----
-cp web/*.html web/*.js web/*.css "$APP/Contents/Resources/web/" 2>/dev/null || true
+find web -maxdepth 1 -type f \( -name "*.html" -o -name "*.js" -o -name "*.css" \) -exec cp {} "$APP/Contents/Resources/web/" \;
 
 # ---- 6. アイコンを配置 ----
 if [ -f "$ICON_SRC" ]; then
