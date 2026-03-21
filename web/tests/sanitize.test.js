@@ -1,6 +1,36 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeHtml } from '../sanitize.js';
+import { sanitizeHtml, escapeHtml } from '../sanitize.js';
+
+describe('escapeHtml', () => {
+  test('& を &amp; にエスケープする', () => {
+    assert.equal(escapeHtml('a & b'), 'a &amp; b');
+  });
+
+  test('< を &lt; にエスケープする', () => {
+    assert.equal(escapeHtml('<div>'), '&lt;div&gt;');
+  });
+
+  test('> を &gt; にエスケープする', () => {
+    assert.equal(escapeHtml('a > b'), 'a &gt; b');
+  });
+
+  test('" を &quot; にエスケープする', () => {
+    assert.equal(escapeHtml('"text"'), '&quot;text&quot;');
+  });
+
+  test("' を &#x27; にエスケープする", () => {
+    assert.equal(escapeHtml("it's"), 'it&#x27;s');
+  });
+
+  test('複合ペイロード <script>alert("xss")</script> を全エスケープする', () => {
+    const result = escapeHtml('<script>alert("xss")</script>');
+    assert.ok(!result.includes('<'), '< が残っている');
+    assert.ok(!result.includes('>'), '> が残っている');
+    assert.ok(!result.includes('"'), '" が残っている');
+    assert.equal(result, '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+  });
+});
 
 describe('sanitizeHtml', () => {
   test('<script> タグを除去する', () => {
