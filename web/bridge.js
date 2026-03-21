@@ -3,16 +3,24 @@
  * Provides the window.__bridge__ namespace called by the native MoonBit layer via eval_js().
  */
 
+// Issue #30: Race Condition 対策 — DOMContentLoaded 前に setInitialContent が呼ばれた場合のペンディング変数
+let _pendingContent = null;
+
 window.__bridge__ = {
   /**
    * Sets the initial content in the editor.
    * Called by the native MoonBit layer via eval_js() on startup.
    * Dispatches a CustomEvent('initialContent') so that the editor can
    * receive it without directly depending on this bridge module.
+   * Issue #30: If called before DOMContentLoaded, defers dispatch until DOM is ready.
    * @param {string} text - The Markdown file content to display
    */
   setInitialContent(text) {
-    window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));
+    if (typeof document !== 'undefined' && document.readyState === 'loading') {
+      _pendingContent = text;
+    } else {
+      window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));
+    }
   },
 
   /**
@@ -38,3 +46,13 @@ window.__bridge__ = {
     );
   },
 };
+
+// Issue #30: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', function () {
+    if (_pendingContent != null) {
+      window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));
+      _pendingContent = null;
+    }
+  });
+}
