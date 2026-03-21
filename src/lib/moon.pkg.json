@@ -1,5 +1,6 @@
 {
   "name": "lib",
+  "supported-targets": "native",
   "import": [
     "moonbitlang/async/fs",
     "moonbitlang/async/os_error",
