@@ -51,6 +51,48 @@ moon run src/main --target native -- path/to/file.md
 moon run src/main --target native
 ```
 
+## macOS アプリとして起動
+
+`.app` バンドルを生成することで、Dock や Finder からの起動および CLI 起動が可能になる。
+
+### .app バンドルのビルド
+
+```bash
+./scripts/build_app.sh
+```
+
+`MoonScribe.app` がプロジェクトルートに生成される。
+
+### Finder / Dock から起動
+
+```bash
+open MoonScribe.app
+```
+
+または `MoonScribe.app` を `/Applications/` にコピーして Finder から開く。
+
+### CLI 起動のセットアップ
+
+シンボリックリンクを作成して `moon-scribe` コマンドを使えるようにする。
+
+```bash
+# プロジェクトルートから実行する場合
+ln -s $(pwd)/MoonScribe.app/Contents/MacOS/MoonScribe /usr/local/bin/moon-scribe
+
+# /Applications/ にインストールした場合
+ln -s /Applications/MoonScribe.app/Contents/MacOS/MoonScribe /usr/local/bin/moon-scribe
+```
+
+セットアップ後:
+
+```bash
+# ファイルを指定して起動
+moon-scribe path/to/file.md
+
+# 引数なしで起動（新規ドキュメント）
+moon-scribe
+```
+
 ## 開発
 
 ```bash
