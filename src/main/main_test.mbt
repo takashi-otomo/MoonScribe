@@ -131,3 +131,52 @@ test "escape_js_str: 改行文字をエスケープする" {
 test "escape_js_str: キャリッジリターンをエスケープする" {
   assert_eq(escape_js_str("line1\rline2"), "line1\\rline2")
 }
+
+// =============================================
+// web_html のテスト (Issue #30)
+// プレビューペイン非更新バグの修正確認
+// =============================================
+
+test "web_html: sanitizeHtml に DOMParser 可用性チェックが条件分岐として含まれる (Issue #30)" {
+  // Given: DOMParser が WebView で利用不可の場合にサイレント失敗しないこと
+  let html = web_html()
+  // When / Then: typeof DOMParser が if 条件分岐として使われること（コメントではなく）
+  // 現状: var parser = new DOMParser() のみで可用性チェックなし → RED
+  let has_domparser_guard =
+    html.contains("typeof DOMParser !== 'undefined'") ||
+    html.contains("typeof DOMParser === 'undefined'")
+  assert_eq(has_domparser_guard, true)
+}
+
+test "web_html: input イベントで 150ms デバウンスが登録される (Issue #30)" {
+  // Given: エディタ入力がプレビューに 150ms 後に反映されること (DoD)
+  let html = web_html()
+  // When / Then: input リスナーと 150ms デバウンスの両方が存在すること
+  assert_eq(
+    html.contains("addEventListener('input'") && html.contains("150"),
+    true
+  )
+}
+
+test "web_html: renderMarkdown が sanitizeHtml 例外をキャッチして html をフォールバック返却する (Issue #30)" {
+  // Given: sanitizeHtml が DOMParser 例外で失敗した場合に html をフォールバックとして返すこと
+  let html = web_html()
+  // When / Then: sanitizeHtml を try { return sanitizeHtml(...) } catch { return html; } でラップすること
+  // 現状: return sanitizeHtml(html) が直接呼ばれ例外がサイレント失敗する → RED
+  let after_fix =
+    html.contains("} catch (e) {") &&
+    html.contains("return escapeHtml(html);")
+  assert_eq(after_fix, true)
+}
+
+test "web_html: 初期コンテンツは DOMContentLoaded 後に安全に受信できる (Issue #30)" {
+  // Given: eval_js が webview_run() 前に呼ばれると window.__bridge__ が undefined の可能性
+  let html = web_html()
+  // When / Then: JS 側で DOMContentLoaded または readyState チェックがあること
+  // 現状: Race Condition のまま → RED
+  let has_load_guard =
+    html.contains("DOMContentLoaded") ||
+    html.contains("document.readyState") ||
+    html.contains("__nativeReady")
+  assert_eq(has_load_guard, true)
+}
