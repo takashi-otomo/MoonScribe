@@ -344,8 +344,9 @@ async fn main {
     }
   })
   let json_str = initial_content.to_json().stringify()
-  // Issue #32: window.__native__.setInitialContentOrQueue は web_html() の <script> で定義済み。
-  // window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
-  @ffi.eval_js(w, "window.__native__.setInitialContentOrQueue(\{json_str})")
+  // Issue #32: eval_js は <script> 実行前に走る場合がある（Race Condition）。
+  // window.__pendingInitContent__ へのプロパティ代入はグローバルオブジェクトへの単純な代入であり、
+  // <script> 実行前でも安全。DOMContentLoaded ハンドラが window.__bridge__ 経由で処理する。
+  @ffi.eval_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.run(w)
 }
