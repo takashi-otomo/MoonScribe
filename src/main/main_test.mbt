@@ -122,3 +122,12 @@ test "escape_js_str: バックスラッシュをエスケープする" {
 test "escape_js_str: 複合ケース（バックスラッシュとシングルクォート）" {
   assert_eq(escape_js_str("it\\'s"), "it\\\\\\'s")
 }
+
+test "escape_js_str: 改行文字をエスケープする" {
+  // Given: eval_js に渡すエラーメッセージが改行を含む場合に JS 構文エラーになるのを防ぐ
+  assert_eq(escape_js_str("line1\nline2"), "line1\\nline2")
+}
+
+test "escape_js_str: キャリッジリターンをエスケープする" {
+  assert_eq(escape_js_str("line1\rline2"), "line1\\rline2")
+}

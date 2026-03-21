@@ -49,7 +49,10 @@ pub async fn load_initial_content(path : String?) -> String {
 ///  eval_js() で onSaveResponse に渡すエラーメッセージに使用する。
 pub fn escape_js_str(s : String) -> String {
   // バックスラッシュを先にエスケープし、次にシングルクォートをエスケープする
-  s.replace(old="\\", new="\\\\").replace(old="'", new="\\'")
+  s.replace(old="\\", new="\\\\")
+  .replace(old="'", new="\\'")
+  .replace(old="\n", new="\\n")
+  .replace(old="\r", new="\\r")
 }
 
 ///| webview_bind コールバックの req (Bytes) から最初の文字列引数を取り出す。

@@ -113,6 +113,30 @@ test('onSaveResponse(true, ""): saveResponse success イベントが発火する
   assert.equal(result.message, '');
 });
 
+// P1-1: save が window.save（webview_bind で登録された Native 関数）を呼ぶことの確認
+test('save: window.save がコンテンツで呼び出される', () => {
+  // Given
+  let savedContent = null;
+  global.window.save = (content) => { savedContent = content; };
+
+  // When
+  global.window.__bridge__.save('# Hello World');
+
+  // Then
+  assert.equal(savedContent, '# Hello World');
+  delete global.window.save;
+});
+
+test('save: window.save が存在しなくてもクラッシュしない', () => {
+  // Given: window.save は未定義（webview_bind 前の状態）
+  delete global.window.save;
+
+  // Then: 例外がスローされないこと
+  assert.doesNotThrow(() => {
+    global.window.__bridge__.save('# Content');
+  });
+});
+
 test('onSaveResponse(false, msg): saveResponse error イベントが発火する', () => {
   // Given
   let result = null;

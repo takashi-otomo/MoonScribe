@@ -110,6 +110,46 @@ describe('initEditor', () => {
     assert.equal(savedContent, '# Test Content');
   });
 
+  // Issue #7 P0-1: 引数なし起動（window.__bridge__ 未定義）でも Cmd+S でクラッシュしない
+  test('window.__bridge__ が undefined のとき Cmd+S でクラッシュしない', () => {
+    // Given: __bridge__ が存在しない（引数なし起動のシミュレーション）
+    const docListeners = {};
+    globalThis.document = {
+      addEventListener: (type, fn) => { docListeners[type] = fn; },
+    };
+    globalThis.window = { addEventListener: () => {} }; // __bridge__ なし
+    const mockEditor = { value: '# Content', addEventListener: () => {} };
+
+    // When
+    initEditor(mockEditor, () => {});
+
+    // Then: TypeError がスローされないこと
+    assert.doesNotThrow(() => {
+      docListeners['keydown']({ metaKey: true, key: 's', preventDefault: () => {} });
+    });
+  });
+
+  test('window.__bridge__.save が関数でないとき Cmd+S でクラッシュしない', () => {
+    // Given: __bridge__ はあるが save が関数でない
+    const docListeners = {};
+    globalThis.document = {
+      addEventListener: (type, fn) => { docListeners[type] = fn; },
+    };
+    globalThis.window = {
+      addEventListener: () => {},
+      __bridge__: { save: 'not a function' },
+    };
+    const mockEditor = { value: '# Content', addEventListener: () => {} };
+
+    // When
+    initEditor(mockEditor, () => {});
+
+    // Then
+    assert.doesNotThrow(() => {
+      docListeners['keydown']({ metaKey: true, key: 's', preventDefault: () => {} });
+    });
+  });
+
   test('Cmd+S 以外のキーでは save が呼ばれない', () => {
     // Given
     const docListeners = {};
