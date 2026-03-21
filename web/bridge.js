@@ -3,6 +3,17 @@
  * Provides the window.__bridge__ namespace called by the native MoonBit layer via eval_js().
  */
 
+// Issue #32 review: eval_js から呼ばれる Native→JS キューヘルパー
+// window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
+window.__native__ = window.__native__ || {};
+window.__native__.setInitialContentOrQueue = function (content) {
+  if (window.__bridge__) {
+    window.__bridge__.setInitialContent(content);
+  } else {
+    window.__pendingInitContent__ = content;
+  }
+};
+
 // Issue #30: Race Condition 対策 — DOMContentLoaded 前に setInitialContent が呼ばれた場合のペンディング変数
 let _pendingContent = null;
 

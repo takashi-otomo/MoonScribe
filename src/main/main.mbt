@@ -104,6 +104,7 @@ fn parse_save_req(req : Bytes) -> String? {
 ///    - initEditor()             ↔  web/editor.js
 ///    - CSS                      ↔  web/styles.css
 ///    - DOMContentLoaded handler ↔  web/bridge.js (Issue #30 + #32: _pendingContent / __pendingInitContent__)
+///    - window.__native__.setInitialContentOrQueue ↔  web/bridge.js (Issue #32 review: eval_js ヘルパー)
 pub fn web_html() -> String {
   [
     "<!DOCTYPE html>",
@@ -229,6 +230,17 @@ pub fn web_html() -> String {
     "      timer = setTimeout(function() { fn.apply(context, args); }, delay);",
     "    };",
     "  }",
+    "  // Issue #32: eval_js から呼ばれる Native→JS キューヘルパー",
+    "  // window.__bridge__ が定義済みなら即時 setInitialContent を呼び、未定義なら __pendingInitContent__ に退避する。",
+    "  // eval_js は window.__native__.setInitialContentOrQueue(content) のみ呼べばよい。",
+    "  window.__native__ = window.__native__ || {};",
+    "  window.__native__.setInitialContentOrQueue = function(content) {",
+    "    if (window.__bridge__) {",
+    "      window.__bridge__.setInitialContent(content);",
+    "    } else {",
+    "      window.__pendingInitContent__ = content;",
+    "    }",
+    "  };",
     "  // bridge.js と同期: showToast, setInitialContent, onSaveResponse",
     "  var toastContainer = document.getElementById('toast-container');",
     "  function showToast(msg, type) {",
@@ -332,13 +344,8 @@ async fn main {
     }
   })
   let json_str = initial_content.to_json().stringify()
-  // Issue #32: window.__bridge__ が未定義のタイミングで eval_js が呼ばれる場合の対策
-  // set_html() は非同期ナビゲーションを開始するため、eval_js 実行時点では <script> が未実行の場合がある。
-  // window.__bridge__ が定義済みなら即座に setInitialContent を呼び、
-  // 未定義なら __pendingInitContent__ に退避して DOMContentLoaded 後に処理する。
-  @ffi.eval_js(
-    w,
-    "(function(c){if(window.__bridge__){window.__bridge__.setInitialContent(c);}else{window.__pendingInitContent__=c;}})(\{json_str})",
-  )
+  // Issue #32: window.__native__.setInitialContentOrQueue は web_html() の <script> で定義済み。
+  // window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
+  @ffi.eval_js(w, "window.__native__.setInitialContentOrQueue(\{json_str})")
   @ffi.run(w)
 }

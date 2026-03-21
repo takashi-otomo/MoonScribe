@@ -191,8 +191,16 @@ test "web_html: DOMContentLoadedハンドラが__pendingInitContent__を処理�
   //        __pendingInitContent__ にコンテンツが退避される想定
   let html = web_html()
   // When / Then: DOMContentLoaded ハンドラに __pendingInitContent__ の処理が含まれること
-  // 現状: DOMContentLoaded ハンドラは _pendingContent のみ処理し、
-  //       __pendingInitContent__ は未対応 → RED
   let has_pending_init_handler = html.contains("__pendingInitContent__")
   assert_eq(has_pending_init_handler, true)
+}
+
+test "web_html: __native__.setInitialContentOrQueue ヘルパーが定義されている (Issue #32 review)" {
+  // Given: eval_js から呼ばれるヘルパー関数が web_html() の <script> 内に定義されていること
+  let html = web_html()
+  // When / Then: setInitialContentOrQueue と window.__native__ が存在すること
+  assert_eq(
+    html.contains("setInitialContentOrQueue") && html.contains("window.__native__"),
+    true,
+  )
 }
