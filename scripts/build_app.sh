@@ -5,18 +5,41 @@
 set -e
 
 # プロジェクトルートをカレントディレクトリに固定
-cd "$(dirname "$0")/.."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+cd "$PROJECT_ROOT"
 
 APP="MoonScribe.app"
 BINARY_SRC="_build/native/release/build/src/main/main.exe"
-DYLIB_SRC=".mooncakes/justjavac/webview/lib/libwebview.0.12.0.dylib"
+
+# dylib を動的に解決（バージョン番号に依存しない）
+DYLIB_SRC=$(ls .mooncakes/justjavac/webview/lib/ 2>/dev/null \
+  | grep -E '^libwebview\.[0-9]+\.[0-9]+\.[0-9]+\.dylib$' \
+  | head -1)
+if [ -z "$DYLIB_SRC" ]; then
+  echo "エラー: .mooncakes/justjavac/webview/lib/ に libwebview dylib が見つからない" >&2
+  exit 1
+fi
+DYLIB_SRC=".mooncakes/justjavac/webview/lib/$DYLIB_SRC"
+
 ICON_SRC="resources/AppIcon.icns"
+
+# NOTE: この rpath 文字列は src/main/moon.pkg.json の cc-link-flags と同じ値。
+#       moon.pkg.json を変更した場合はここも更新すること。
+MOON_RPATH="@executable_path/../../../../../../lib"
+BUNDLE_RPATH="@executable_path/../Frameworks"
 
 echo "=== MoonScribe.app ビルド開始 ==="
 
 # ---- 1. MoonBit ネイティブビルド ----
 echo "--- moon build --target native ---"
 moon build --target native
+
+# バイナリ存在確認
+if [ ! -f "$BINARY_SRC" ]; then
+  echo "エラー: バイナリが見つからない: $BINARY_SRC" >&2
+  exit 1
+fi
 
 # ---- 2. .app バンドルディレクトリ構造を生成 ----
 echo "--- バンドルディレクトリを生成中 ---"
@@ -30,19 +53,15 @@ cp "$BINARY_SRC" "$APP/Contents/MacOS/MoonScribe"
 chmod +x "$APP/Contents/MacOS/MoonScribe"
 
 # ---- 4. WebView dylib を配置し rpath を修正 ----
-# moon build の rpath (@executable_path/../../../../../../lib) を
-# .app バンドル用 (@executable_path/../Frameworks) に置き換える
 cp "$DYLIB_SRC" "$APP/Contents/Frameworks/"
-install_name_tool \
-  -rpath "@executable_path/../../../../../../lib" "@executable_path/../Frameworks" \
-  "$APP/Contents/MacOS/MoonScribe"
+if ! install_name_tool \
+  -rpath "$MOON_RPATH" "$BUNDLE_RPATH" \
+  "$APP/Contents/MacOS/MoonScribe" 2>/dev/null; then
+  echo "警告: rpath 修正に失敗 (moon.pkg.json の cc-link-flags との不整合の可能性)" >&2
+fi
 
-# ---- 5. web リソースを配置 ----
-for f in index.html editor.js preview.js bridge.js sanitize.js styles.css app.js; do
-  if [ -f "web/$f" ]; then
-    cp "web/$f" "$APP/Contents/Resources/web/$f"
-  fi
-done
+# ---- 5. web リソースを配置（tests/ と package.json を除く）----
+cp web/*.html web/*.js web/*.css "$APP/Contents/Resources/web/" 2>/dev/null || true
 
 # ---- 6. アイコンを配置 ----
 if [ -f "$ICON_SRC" ]; then
@@ -85,4 +104,4 @@ echo "起動方法:"
 echo "  open $APP"
 echo ""
 echo "CLI セットアップ:"
-echo "  ln -s \$(pwd)/$APP/Contents/MacOS/MoonScribe /usr/local/bin/moon-scribe"
+echo "  ln -s \"$(pwd)/$APP/Contents/MacOS/MoonScribe\" /usr/local/bin/moon-scribe"
