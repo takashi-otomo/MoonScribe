@@ -3,6 +3,7 @@
   "import": [
     "moonbitlang/core/encoding/utf8"
   ],
+  "supported-targets": "native",
   "link": {
     "native": {
       "output": "ffi.o"
