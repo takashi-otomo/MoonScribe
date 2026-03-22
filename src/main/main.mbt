@@ -299,7 +299,10 @@ pub fn web_html() -> String {
     "    onOpenFileResponse: function(success, path) {",
     "      window.dispatchEvent(new CustomEvent('openFileResponse', { detail: { success: success, path: path } }));",
     "      if (success) {",
+    "        showToast('ファイルを開きました', 'success');",
     "        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();",
+    "      } else if (path) {",
+    "        showToast('ファイルを開けません', 'error');",
     "      }",
     "    },",
     "    onSaveAsResponse: function(success, path) {",
@@ -307,6 +310,8 @@ pub fn web_html() -> String {
     "      if (success) {",
     "        showToast('保存しました', 'success');",
     "        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();",
+    "      } else if (path) {",
+    "        showToast('保存失敗: ' + path, 'error');",
     "      }",
     "    }",
     "  };",
@@ -472,6 +477,7 @@ async fn main {
     g_file_path.val = None
     @ffi.return_response(w, seq, 0, "{}")
     @ffi.eval_js(w, "window.__bridge__.setInitialContent('')")
+    @ffi.eval_js(w, "document.title = 'MoonScribe'")
   })
   @ffi.run(w)
 }

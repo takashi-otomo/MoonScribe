@@ -94,7 +94,10 @@ window.__bridge__ = {
    * Called by the native layer via eval_js() after an openFile attempt.
    * Dispatches a CustomEvent('openFileResponse').
    * @param {boolean} success - Whether the file was opened (false = cancelled or error)
-   * @param {string} path - The opened file path (empty string on cancel)
+   * @param {string} path - The opened file path; empty string on cancel, error message on error
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
    */
   onOpenFileResponse(success, path) {
     window.dispatchEvent(
@@ -106,7 +109,10 @@ window.__bridge__ = {
    * Called by the native layer via eval_js() after a saveAs attempt.
    * Dispatches a CustomEvent('saveAsResponse').
    * @param {boolean} success - Whether the save succeeded (false = cancelled or error)
-   * @param {string} path - The saved file path (empty string on cancel)
+   * @param {string} path - The saved file path on success; empty string on cancel; error message on error
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
    */
   onSaveAsResponse(success, path) {
     window.dispatchEvent(
