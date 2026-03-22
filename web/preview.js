@@ -50,7 +50,7 @@ export function renderMarkdown(text) {
   // リンク
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => {
     const safeHref = isSafeUrl(href) ? href : '#';
-    return `<a href="${escapeHtml(safeHref)}">${escapeHtml(text)}</a>`;
+    return `<a href="${escapeHtml(safeHref)}">${text}</a>`;
   });
 
   // 見出し（h6 → h5 → h4 → h3 → h2 → h1 の順に処理して誤マッチを防ぐ）
@@ -62,11 +62,13 @@ export function renderMarkdown(text) {
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^# (.+)$/gm, '<h1>$1</h1>');
 
-  // 引用
+  // 引用（連続する > 行を1つの blockquote に）
   // NOTE: ネストされたブロック要素（例: `> - item`）は未対応（暫定実装の制限）。
-  // 各置換処理が独立しているため、引用内のリスト等を再帰的に処理できない。
   // 根本的な解決には AST ベースのパーサーが必要（Native Markdown Bridge への移行で解消予定）。
-  html = html.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
+  html = html.replace(/^(?:> (?:.*\n?))+/gm, (match) => {
+    const content = match.replace(/^> /gm, '').replace(/\n/g, ' ');
+    return `<blockquote>${content.trim()}</blockquote>`;
+  });
 
   // タスクリスト（箇条書きより先に処理）
   html = html

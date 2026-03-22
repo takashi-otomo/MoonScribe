@@ -74,6 +74,27 @@ open MoonScribe.app
 
 または `MoonScribe.app` を `/Applications/` にコピーして Finder から開く。
 
+### .app バンドルへの引数の渡し方
+
+**`open` コマンド経由**（`--args` 以降がアプリに渡される）:
+
+```bash
+# ファイルを指定して起動
+open MoonScribe.app --args path/to/file.md
+
+# 絶対パスで指定する場合
+open MoonScribe.app --args /Users/username/Documents/note.md
+
+# /Applications/ にインストール済みの場合
+open /Applications/MoonScribe.app --args path/to/file.md
+```
+
+**バイナリを直接実行**（シェルからの引数渡しが最もシンプル）:
+
+```bash
+./MoonScribe.app/Contents/MacOS/MoonScribe path/to/file.md
+```
+
 ### CLI 起動のセットアップ
 
 シンボリックリンクを作成して `moon-scribe` コマンドを使えるようにする。
@@ -98,66 +119,95 @@ moon-scribe
 
 ## サポートする Markdown 記法
 
-> **注意**: MoonScribe のプレビューは `web/preview.js`（暫定実装）と `src/lib/parser.mbt`（Pure MoonBit）の
-> 2 層構成になっている。現時点でプレビューペインに**正しく表示される記法**のみを以下に記載する。
-> 未対応の記法は今後の Issue (#43, #44) で順次対応予定。
+MoonScribe のプレビューは `web/preview.js` と `src/lib/parser.mbt`（Pure MoonBit）の 2 層構成。
+以下の記法がプレビューに正しく表示される。
 
-### 見出し（H1–H3）
+### 見出し（H1–H6）
 
 ```markdown
 # 見出し 1
 ## 見出し 2
 ### 見出し 3
+#### 見出し 4
+##### 見出し 5
+###### 見出し 6
 ```
-
-> H4–H6 はエディタでは書けるがプレビューに反映されない（Issue #43）。
 
 ### 段落
 
 ```markdown
 これは段落です。
-同じ段落内に続きます。
+同じ段落内に続きます（改行は空白に変換）。
 
 空行を挟むと新しい段落になります。
 ```
 
-### 強調
+### 強調・インライン要素
 
 ```markdown
-**太字** — アスタリスク2つで囲む
-*斜体* — アスタリスク1つで囲む
-```
-
-### インラインコード
-
-```markdown
-`コードスニペット` をバッククォートで囲む
+**太字** — アスタリスク2つ
+*斜体* — アスタリスク1つ
+**太字の中に *斜体* をネスト**
+`インラインコード` — バッククォート
 ```
 
 ### コードブロック
 
 ````markdown
 ```
-コードブロックの内容
-インデントやタグはそのまま表示される（HTML エスケープ済み）
+言語ヒントなし（HTML エスケープ済み）
+```
+
+```moonbit
+pub fn hello() -> String { "Hello!" }
+```
+
+```javascript
+function greet() { return "Hello!"; }
 ```
 ````
 
-> 言語ヒント（` ```moonbit ` 等）付きのコードブロックはプレビューで言語名が先頭行に混入するバグあり（Issue #38）。
-> 現時点では言語ヒントなしのコードブロックを推奨。
+### 箇条書きリスト
 
-### 現在プレビュー未対応の記法
+```markdown
+- ハイフン記法
+- **太字**・*斜体*・`コード` を含む項目
 
-以下の記法はエディタで入力できるが、プレビューには反映されない（`parser.mbt` では実装済み）。
+* アスタリスク記法
+* 複数記法が混在してもよい
+```
 
-| 記法 | Issue |
-| ---- | ----- |
-| 見出し H4–H6 | #43 |
-| 箇条書き（`-` / `*`） | #44 |
-| タスクリスト（`- [ ]` / `- [x]`） | #44 |
-| 引用（`>`） | #44 |
-| リンク（`[text](url)`） | #44 |
-| 画像（`![alt](url)`） | #44 |
+### タスクリスト
+
+```markdown
+- [ ] 未完了タスク
+- [x] 完了タスク（小文字 x）
+- [X] 完了タスク（大文字 X）
+* [ ] アスタリスク記法でも可
+```
+
+### 引用
+
+```markdown
+> 単一行の引用
+> 複数行は 1 つの blockquote にまとめられる
+> **太字** や *斜体* もインライン要素として機能する
+```
+
+### リンク・画像
+
+```markdown
+[リンクテキスト](https://example.com)
+![代替テキスト](https://example.com/image.png)
+```
+
+> `javascript:` / `data:` / `vbscript:` スキームは `#` に置換される（XSS 防止）。
+
+### 水平線
+
+```markdown
+---
+```
 
 ## 開発
 
