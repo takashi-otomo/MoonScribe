@@ -37,7 +37,14 @@ pub fn extract_file_path(args : Array[String]) -> String? {
 pub fn load_initial_content(path : String?) -> String {
   match path {
     None => ""
-    Some(p) => @ffi.read_file_sync(p).unwrap_or("")
+    Some(p) =>
+      match @ffi.read_file_sync(p) {
+        Some(content) => content
+        None => {
+          println("警告: ファイルを読み込めませんでした: \{p}")
+          ""
+        }
+      }
   }
 }
 
@@ -229,7 +236,7 @@ pub fn web_html() -> String {
     "    // リンク",
     "    html = html.replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, function(_, t, href) {",
     "      var h = isSafeUrl(href) ? href : '#';",
-    "      return '<a href=\"' + escapeHtml(h) + '\">' + escapeHtml(t) + '</a>';",
+    "      return '<a href=\"' + escapeHtml(h) + '\">' + t + '</a>';",
     "    });",
     "    // 見出し（h6→h1 の順で誤マッチ防止）",
     "    html = html",
@@ -239,8 +246,11 @@ pub fn web_html() -> String {
     "      .replace(/^### (.+)$/gm, '<h3>$1</h3>')",
     "      .replace(/^## (.+)$/gm, '<h2>$1</h2>')",
     "      .replace(/^# (.+)$/gm, '<h1>$1</h1>');",
-    "    // 引用",
-    "    html = html.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');",
+    "    // 引用（連続する > 行を1つの blockquote に）",
+    "    html = html.replace(/^(?:> (?:.*\\n?))+/gm, function(match) {",
+    "      var content = match.replace(/^> /gm, '').replace(/\\n/g, ' ');",
+    "      return '<blockquote>' + content.trim() + '</blockquote>';",
+    "    });",
     "    // タスクリスト（箇条書きより先に処理）",
     "    html = html",
     "      .replace(/^[-*] \\[x\\] (.+)$/gim, '<li><input type=\"checkbox\" disabled checked> $1</li>')",
