@@ -188,6 +188,8 @@ EOF
 - **`preview.js` の Markdown 挙動を変更したのに `src/lib/parser.mbt` を更新しない（または逆）** → 両実装の乖離（PR #45 の教訓）
   - `preview.js` を変更した場合、`parser.mbt` の該当ロジックとの差異がないか必ず確認する
   - 差異がある場合は同一 PR で両ファイルを同期すること
+- **`preview.js` / `sanitize.js` を変更したのに `web_html()` inline JS を更新しない（または逆）** → WebView 実行時とテスト時で異なる挙動（Issue #50 の教訓）
+  - `web/preview.js` または `web/sanitize.js` を変更した場合、`src/main/main.mbt` の `web_html()` 内 `renderMarkdown` / `sanitizeHtml` inline JS も同一 PR で更新すること
 
 ## 関連リンク
 - CLAUDE.md: コマンド定義
@@ -202,4 +204,5 @@ EOF
 - [ ] `sanitize.js` の HTML サニタイズテストを含めた（web/ 変更時）
 - [ ] **Issue 要件との照合**: テストが DoD を満たしていることを確認
 - [ ] **parser.mbt パリティ確認**: `preview.js` の Markdown 変換ロジックを変更した場合、`src/lib/parser.mbt` との挙動差異がないか確認した
+- [ ] **web_html() パリティ確認**: `preview.js` または `sanitize.js` を変更した場合、`src/main/main.mbt` の `web_html()` inline JS（`renderMarkdown`/`sanitizeHtml`）も同期した
 - [ ] `gh issue comment` でIssueに進捗コメントを書き込んだ
