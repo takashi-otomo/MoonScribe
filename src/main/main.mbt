@@ -29,15 +29,18 @@ pub fn extract_file_path(args : Array[String]) -> String? {
 ///| Load initial content from the given file path.
 ///  Returns empty string if path is None or if file cannot be read.
 ///  Does not crash on missing/unreadable files (DoD requirement).
-///
-///  NOTE: Uses @ffi.read_file_sync (synchronous C FFI) instead of @lib.read_file (async).
-///  @lib.read_file uses moonbitlang/async thread pool + kqueue, which hangs when the app
-///  is launched as a .app bundle via `open` on macOS (kqueue completion notification
-///  never fires before WebView starts). See Issue #49.
-pub fn load_initial_content(path : String?) -> String {
+pub async fn load_initial_content(path : String?) -> String {
   match path {
     None => ""
-    Some(p) => @ffi.read_file_sync(p).unwrap_or("")
+    Some(p) =>
+      try {
+        @lib.read_file(p)
+      } catch {
+        err => {
+          println("警告: ファイルを読み込めませんでした: \{err}")
+          ""
+        }
+      }
   }
 }
 
@@ -365,7 +368,7 @@ pub fn web_html() -> String {
   ].join("\n")
 }
 
-fn main {
+async fn main {
   let args = @env.args()
   let file_path = extract_file_path(args)
   // グローバル Ref にファイルパスを保存（save callback から参照するため）
