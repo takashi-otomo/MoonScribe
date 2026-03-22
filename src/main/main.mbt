@@ -5,7 +5,7 @@
 ///
 /// Responsibilities:
 ///   1. Parse CLI args via @env.args()
-///   2. Load file content via @lib.read_file() (async)
+///   2. Load file content via @ffi.read_file_sync() (sync C FFI)
 ///   3. Launch WebView via @ffi.*
 ///   4. Send initial content to JS via eval_js()
 ///   5. Register save callback via @ffi.bind()
