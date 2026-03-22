@@ -298,7 +298,7 @@ pub fn web_html() -> String {
     "        showToast('ファイルを開きました', 'success');",
     "        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();",
     "      } else if (path) {",
-    "        showToast('ファイルを開けません', 'error');",
+    "        showToast(path, 'error');",
     "      }",
     "    },",
     "    onSaveAsResponse: function(success, path) {",
