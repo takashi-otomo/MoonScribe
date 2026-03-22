@@ -206,10 +206,21 @@ EOF
 - [ ] `src/ffi/` が `src/lib/` にのみ依存している
 - [ ] FFI ラッパーがロジックを持たない薄い実装になっている
 
-### parser.mbt ↔ preview.js パリティ（Markdown 機能変更時）
+### Markdown 実装 3点パリティ（Markdown 機能変更時）
+
+以下の3実装は常に同一の挙動を持たなければならない（Issue #50 の教訓）:
+
+| 実装 | ファイル | 役割 |
+|------|---------|------|
+| MoonBit ネイティブパーサー | `src/lib/parser.mbt` | 将来の正規実装 |
+| JS モジュール | `web/preview.js` + `web/sanitize.js` | Web テスト用・モジュール参照 |
+| WebView inline JS | `src/main/main.mbt` の `web_html()` | 実行時に使用（ゼロ依存ポータビリティ） |
+
 - [ ] `src/lib/parser.mbt` を変更した場合、`web/preview.js` の対応箇所も同一PRで更新した
 - [ ] `web/preview.js` を変更した場合、`src/lib/parser.mbt` の対応箇所も同一PRで更新した
-- [ ] 両実装が同じ Markdown 入力に対して同等の HTML を生成することを確認した
+- [ ] `web/preview.js` または `web/sanitize.js` を変更した場合、`web_html()` inline JS（`renderMarkdown`/`sanitizeHtml`）も同一PRで更新した
+- [ ] `web_html()` inline JS を変更した場合、`web/preview.js` + `web/sanitize.js` の対応箇所も同一PRで更新した
+- [ ] 3実装すべてが同じ Markdown 入力に対して同等の HTML を生成することを確認した
 
 ### 基本項目
 - [ ] 最小実装で RED→GREEN を達成
@@ -225,6 +236,8 @@ EOF
 - **Issue の DoD 未確認で実装開始** → 要件漏れが発生し手戻り
 - **`parser.mbt` を変更したのに `preview.js` を更新しない（または逆）** → 両実装の乖離（PR #45 の教訓）
   - Markdown の挙動変更・機能追加は必ず両ファイルを同一 PR で同期すること
+- **`web/preview.js` / `web/sanitize.js` を変更したのに `web_html()` inline JS を更新しない（または逆）** → WebView 実行時とテスト時で異なる挙動（Issue #50 の教訓）
+  - `renderMarkdown` / `sanitizeHtml` の変更は `src/main/main.mbt` の `web_html()` 内 inline JS も必ず同一 PR で同期すること
 
 ## 関連リンク
 - 設計: `docs/design.md`
