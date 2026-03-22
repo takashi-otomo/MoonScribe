@@ -185,6 +185,9 @@ EOF
 - `document` / `window` 等のブラウザ API をモックせずにテストが通らない → `globalThis` でモック
 - HTML サニタイズのテストを省略 → XSS 脆弱性を見逃す
 - **Issue 要件との乖離** → DoD 未確認のままテスト作成
+- **`preview.js` の Markdown 挙動を変更したのに `src/lib/parser.mbt` を更新しない（または逆）** → 両実装の乖離（PR #45 の教訓）
+  - `preview.js` を変更した場合、`parser.mbt` の該当ロジックとの差異がないか必ず確認する
+  - 差異がある場合は同一 PR で両ファイルを同期すること
 
 ## 関連リンク
 - CLAUDE.md: コマンド定義
@@ -198,4 +201,5 @@ EOF
 - [ ] `node --test web/tests/` で全テストパス
 - [ ] `sanitize.js` の HTML サニタイズテストを含めた（web/ 変更時）
 - [ ] **Issue 要件との照合**: テストが DoD を満たしていることを確認
+- [ ] **parser.mbt パリティ確認**: `preview.js` の Markdown 変換ロジックを変更した場合、`src/lib/parser.mbt` との挙動差異がないか確認した
 - [ ] `gh issue comment` でIssueに進捗コメントを書き込んだ

@@ -130,6 +130,11 @@ grep -rn "innerHTML" web/ --include="*.js"
 
 # ハードコードされたファイルパス
 grep -rn '"/Users\|/home\|C:\\' src/ --include="*.mbt"
+
+# parser.mbt ↔ preview.js パリティ確認（Markdown 機能変更時）
+# PR に parser.mbt または preview.js の変更が含まれる場合に実行する
+git diff origin/main...HEAD --name-only | grep -E 'src/lib/parser\.mbt|web/preview\.js'
+# → 片方のみ出力された場合は乖離リスクあり。もう一方への影響を確認すること
 ```
 
 ### よくある指摘パターン
@@ -141,6 +146,7 @@ grep -rn '"/Users\|/home\|C:\\' src/ --include="*.mbt"
 | ハードコードパス | `grep -rn '"/.*\.md"' src/` | 定数化・引数化 |
 | エラー未処理 | `grep -rn "unwrap\|!" src/` | 明示的なエラーハンドリング |
 | JS の `eval` 使用 | `grep -rn "eval(" web/` | 削除または安全な代替手段 |
+| **`parser.mbt` ↔ `preview.js` の乖離** | `git diff origin/main...HEAD --name-only | grep -E 'src/lib/parser\.mbt|web/preview\.js'` | 片方のみ変更されている場合はもう一方も同期する（PR #45 の教訓） |
 
 ---
 
@@ -194,6 +200,7 @@ grep -rn "innerHTML" web/ --include="*.js"
 - [ ] `moon build` でビルド成功
 - [ ] `node --test web/tests/` で全パス（web/ 変更がある場合）
 - [ ] PRをOpen状態に変更
+- [ ] **`parser.mbt` ↔ `preview.js` パリティ確認**: いずれかを変更したPRでは、もう一方への影響確認・同期を済ませた
 
 ### レビュー依頼の品質
 - [ ] 丁寧なレビュー依頼を行った

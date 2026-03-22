@@ -206,6 +206,11 @@ EOF
 - [ ] `src/ffi/` が `src/lib/` にのみ依存している
 - [ ] FFI ラッパーがロジックを持たない薄い実装になっている
 
+### parser.mbt ↔ preview.js パリティ（Markdown 機能変更時）
+- [ ] `src/lib/parser.mbt` を変更した場合、`web/preview.js` の対応箇所も同一PRで更新した
+- [ ] `web/preview.js` を変更した場合、`src/lib/parser.mbt` の対応箇所も同一PRで更新した
+- [ ] 両実装が同じ Markdown 入力に対して同等の HTML を生成することを確認した
+
 ### 基本項目
 - [ ] 最小実装で RED→GREEN を達成
 - [ ] REFACTOR で設計の摩擦を軽減（常に緑）
@@ -218,6 +223,8 @@ EOF
 - FFI ラッパーにロジックを書く → テストが困難になる
 - 大きなコミット → レビュー困難
 - **Issue の DoD 未確認で実装開始** → 要件漏れが発生し手戻り
+- **`parser.mbt` を変更したのに `preview.js` を更新しない（または逆）** → 両実装の乖離（PR #45 の教訓）
+  - Markdown の挙動変更・機能追加は必ず両ファイルを同一 PR で同期すること
 
 ## 関連リンク
 - 設計: `docs/design.md`
