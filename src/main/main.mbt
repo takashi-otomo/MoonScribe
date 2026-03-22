@@ -70,6 +70,16 @@ fn respond_save_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
   )
 }
 
+///| saveAs コールバックのエラーレスポンスを WebView に送信する。
+///  respond_save_error と異なり onSaveAsResponse を呼ぶ（saveAsResponse イベントを発火）。
+fn respond_save_as_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
+  @ffi.return_response(w, seq, 1, "\"error\"")
+  @ffi.eval_js(
+    w,
+    "window.__bridge__.onSaveAsResponse(false,'\{escape_js_str(msg)}')",
+  )
+}
+
 ///| webview_bind コールバックの req (Bytes) から最初の文字列引数を取り出す。
 ///  req の形式: ["string value"] (JSON 配列)
 ///  JSON parse に失敗した場合は None を返す。
@@ -428,7 +438,7 @@ async fn main {
   // saveAs コールバック（Cmd+Shift+S: NSSavePanel → 別名で保存）
   @ffi.bind(w, "saveAs", fn(seq, req) {
     match parse_string_arg(req) {
-      None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
+      None => respond_save_as_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
       Some(content) =>
         match @ffi.show_save_panel() {
           None => {
@@ -451,7 +461,7 @@ async fn main {
               } else {
                 "書き込みエラー"
               }
-              respond_save_error(w, seq, msg)
+              respond_save_as_error(w, seq, msg)
             }
           }
         }
