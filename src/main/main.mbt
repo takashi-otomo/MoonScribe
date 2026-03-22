@@ -422,13 +422,13 @@ async fn main {
       }
       Some(path) =>
         match @ffi.read_file_sync(path) {
-          None => {
-            @ffi.return_response(w, seq, 1, "\"error\"")
-            @ffi.eval_js(
+          None =>
+            respond_error(
               w,
-              "window.__bridge__.onOpenFileResponse(false,'\{escape_js_str(path)}')",
+              seq,
+              "ファイルの読み込みに失敗しました: \{path}",
+              "onOpenFileResponse",
             )
-          }
           Some(content) => {
             g_file_path.val = Some(path)
             @ffi.return_response(w, seq, 0, "{}")

@@ -114,6 +114,11 @@ int moonscribe_read_file_sync(const char *path, char *buf, int buf_size) {
         fclose(f);
         return -1;
     }
+    // ファイルがバッファより大きい場合、切り捨てが発生したことを示す
+    if (!feof(f)) {
+        fclose(f);
+        return -2;
+    }
     fclose(f);
 
     buf[items_read] = '\0';
