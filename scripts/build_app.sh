@@ -30,7 +30,7 @@ echo "=== MoonScribe.app ビルド開始 ==="
 
 # ---- 1. MoonBit ネイティブビルド ----
 echo "--- moon build --target native ---"
-moon build --target native
+moon build --target native --release
 
 # バイナリ存在確認
 if [ ! -f "$BINARY_SRC" ]; then
