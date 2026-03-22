@@ -15,6 +15,7 @@ bisect.coverage
 
 # macOS
 .DS_Store
+MoonScribe.app/
 
 # AI / agent tools
 .ai/
