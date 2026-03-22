@@ -146,7 +146,7 @@ git diff origin/main...HEAD --name-only | grep -E 'src/lib/parser\.mbt|web/previ
 | ハードコードパス | `grep -rn '"/.*\.md"' src/` | 定数化・引数化 |
 | エラー未処理 | `grep -rn "unwrap\|!" src/` | 明示的なエラーハンドリング |
 | JS の `eval` 使用 | `grep -rn "eval(" web/` | 削除または安全な代替手段 |
-| **`parser.mbt` ↔ `preview.js` の乖離** | `git diff origin/main...HEAD --name-only \| grep -E 'parser\.mbt\|preview\.js'` | 片方のみ変更されている場合はもう一方も同期する（PR #45 の教訓） |
+| **`parser.mbt` ↔ `preview.js` の乖離** | `git diff origin/main...HEAD --name-only \| grep -E 'src/lib/parser\.mbt|web/preview\.js'` | 片方のみ変更されている場合はもう一方も同期する（PR #45 の教訓） |
 
 ---
 
