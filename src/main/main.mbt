@@ -71,9 +71,10 @@ fn respond_save_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
 }
 
 ///| webview_bind コールバックの req (Bytes) から最初の文字列引数を取り出す。
-///  req の形式: ["content text"] (JSON 配列)
+///  req の形式: ["string value"] (JSON 配列)
 ///  JSON parse に失敗した場合は None を返す。
-fn parse_save_req(req : Bytes) -> String? {
+///  save / openFile / saveAs コールバックすべてで共通利用する。
+pub fn parse_string_arg(req : Bytes) -> String? {
   let req_str = try {
     @utf8.decode(req)
   } catch {
@@ -271,6 +272,32 @@ pub fn web_html() -> String {
     "      } else {",
     "        showToast('保存失敗: ' + message, 'error');",
     "      }",
+    "    },",
+    "    // Issue #41: ファイル操作 GUI — 新規作成・開く・別名で保存",
+    "    openFile: function() {",
+    "      // webview_bind('openFile', ...) により window.openFile が Native に登録されている",
+    "      if (typeof window.openFile === 'function') { window.openFile(); }",
+    "    },",
+    "    saveAs: function(content) {",
+    "      // webview_bind('saveAs', ...) により window.saveAs が Native に登録されている",
+    "      if (typeof window.saveAs === 'function') { window.saveAs(content); }",
+    "    },",
+    "    newDocument: function() {",
+    "      // webview_bind('newDocument', ...) により window.newDocument が Native に登録されている",
+    "      if (typeof window.newDocument === 'function') { window.newDocument(); }",
+    "    },",
+    "    onOpenFileResponse: function(success, path) {",
+    "      window.dispatchEvent(new CustomEvent('openFileResponse', { detail: { success: success, path: path } }));",
+    "      if (success) {",
+    "        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();",
+    "      }",
+    "    },",
+    "    onSaveAsResponse: function(success, path) {",
+    "      window.dispatchEvent(new CustomEvent('saveAsResponse', { detail: { success: success, path: path } }));",
+    "      if (success) {",
+    "        showToast('保存しました', 'success');",
+    "        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();",
+    "      }",
     "    }",
     "  };",
     "  // Issue #30 + #32: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
@@ -286,11 +313,25 @@ pub fn web_html() -> String {
     "      _pendingContent = null;",
     "    }",
     "  });",
-    "  // editor.js と同期: Cmd+S 保存ショートカット",
+    "  // editor.js と同期: キーボードショートカット (Issue #7: Cmd+S / Issue #41: Cmd+O, Cmd+N, Cmd+Shift+S)",
     "  document.addEventListener('keydown', function(e) {",
-    "    if (e.metaKey && e.key === 's') {",
+    "    var editor = document.getElementById('editor');",
+    "    if (e.metaKey && e.shiftKey && (e.key === 's' || e.key === 'S')) {",
+    "      // Cmd+Shift+S: 別名で保存 — Cmd+S より先にチェックすること",
     "      e.preventDefault();",
-    "      window.__bridge__.save(document.getElementById('editor').value);",
+    "      window.__bridge__.saveAs(editor.value);",
+    "    } else if (e.metaKey && !e.shiftKey && e.key === 's') {",
+    "      // Cmd+S: 上書き保存",
+    "      e.preventDefault();",
+    "      window.__bridge__.save(editor.value);",
+    "    } else if (e.metaKey && !e.shiftKey && (e.key === 'o' || e.key === 'O')) {",
+    "      // Cmd+O: ファイルを開く",
+    "      e.preventDefault();",
+    "      window.__bridge__.openFile();",
+    "    } else if (e.metaKey && !e.shiftKey && (e.key === 'n' || e.key === 'N')) {",
+    "      // Cmd+N: 新規作成",
+    "      e.preventDefault();",
+    "      window.__bridge__.newDocument();",
     "    }",
     "  });",
     "  // editor.js と同期",
@@ -329,14 +370,14 @@ async fn main {
   // JavaScript 文字列リテラルとして安全に使用できる。
   @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
   @ffi.set_html(w, web_html())
-  // save コールバックを webview_bind で登録（Cmd+S 保存 Bridge）
+  // save コールバック（Cmd+S 上書き保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
     match g_file_path.val {
-      // 引数なし起動: ファイルパスなし → クラッシュせずエラー通知
+      // ファイルパスなし → エラー通知
       None =>
         respond_save_error(w, seq, "ファイルパスが指定されていません。ファイルを開いてから保存してください。")
       Some(path) =>
-        match parse_save_req(req) {
+        match parse_string_arg(req) {
           None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
           Some(content) => {
             let ret = @ffi.save_file_sync(path, content)
@@ -353,6 +394,74 @@ async fn main {
           }
         }
     }
+  })
+  // openFile コールバック（Cmd+O: NSOpenPanel → ファイル読み込み）
+  @ffi.bind(w, "openFile", fn(seq, _req) {
+    match @ffi.show_open_panel() {
+      None => {
+        // ユーザーがキャンセル
+        @ffi.return_response(w, seq, 0, "{}")
+        @ffi.eval_js(w, "window.__bridge__.onOpenFileResponse(false,'')")
+      }
+      Some(path) =>
+        match @ffi.read_file_sync(path) {
+          None => {
+            @ffi.return_response(w, seq, 1, "\"error\"")
+            @ffi.eval_js(
+              w,
+              "window.__bridge__.onOpenFileResponse(false,'\{escape_js_str(path)}')",
+            )
+          }
+          Some(content) => {
+            g_file_path.val = Some(path)
+            @ffi.return_response(w, seq, 0, "{}")
+            let json_content = content.to_json().stringify()
+            @ffi.eval_js(w, "window.__bridge__.setInitialContent(\{json_content})")
+            @ffi.eval_js(
+              w,
+              "window.__bridge__.onOpenFileResponse(true,'\{escape_js_str(path)}')",
+            )
+          }
+        }
+    }
+  })
+  // saveAs コールバック（Cmd+Shift+S: NSSavePanel → 別名で保存）
+  @ffi.bind(w, "saveAs", fn(seq, req) {
+    match parse_string_arg(req) {
+      None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
+      Some(content) =>
+        match @ffi.show_save_panel() {
+          None => {
+            // ユーザーがキャンセル
+            @ffi.return_response(w, seq, 0, "{}")
+            @ffi.eval_js(w, "window.__bridge__.onSaveAsResponse(false,'')")
+          }
+          Some(path) => {
+            let ret = @ffi.save_file_sync(path, content)
+            if ret == 0 {
+              g_file_path.val = Some(path)
+              @ffi.return_response(w, seq, 0, "{}")
+              @ffi.eval_js(
+                w,
+                "window.__bridge__.onSaveAsResponse(true,'\{escape_js_str(path)}')",
+              )
+            } else {
+              let msg = if ret == -1 {
+                "ファイルを開けません"
+              } else {
+                "書き込みエラー"
+              }
+              respond_save_error(w, seq, msg)
+            }
+          }
+        }
+    }
+  })
+  // newDocument コールバック（Cmd+N: エディタクリア + ファイルパスリセット）
+  @ffi.bind(w, "newDocument", fn(seq, _req) {
+    g_file_path.val = None
+    @ffi.return_response(w, seq, 0, "{}")
+    @ffi.eval_js(w, "window.__bridge__.setInitialContent('')")
   })
   @ffi.run(w)
 }
