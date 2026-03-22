@@ -61,22 +61,18 @@ fn respond_save_ok(w : @ffi.WebView, seq : Bytes) -> Unit {
   @ffi.eval_js(w, "window.__bridge__.onSaveResponse(true,'')")
 }
 
-///| save コールバックのエラーレスポンスを WebView に送信する。
-fn respond_save_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
+///| コールバックのエラーレスポンスを WebView に送信する共通ヘルパー。
+///  callback_name は "onSaveResponse" または "onSaveAsResponse" など Bridge 関数名を指定する。
+fn respond_error(
+  w : @ffi.WebView,
+  seq : Bytes,
+  msg : String,
+  callback_name : String
+) -> Unit {
   @ffi.return_response(w, seq, 1, "\"error\"")
   @ffi.eval_js(
     w,
-    "window.__bridge__.onSaveResponse(false,'\{escape_js_str(msg)}')",
-  )
-}
-
-///| saveAs コールバックのエラーレスポンスを WebView に送信する。
-///  respond_save_error と異なり onSaveAsResponse を呼ぶ（saveAsResponse イベントを発火）。
-fn respond_save_as_error(w : @ffi.WebView, seq : Bytes, msg : String) -> Unit {
-  @ffi.return_response(w, seq, 1, "\"error\"")
-  @ffi.eval_js(
-    w,
-    "window.__bridge__.onSaveAsResponse(false,'\{escape_js_str(msg)}')",
+    "window.__bridge__.\{callback_name}(false,'\{escape_js_str(msg)}')",
   )
 }
 
@@ -336,19 +332,20 @@ pub fn web_html() -> String {
     "  // editor.js と同期: キーボードショートカット (Issue #7: Cmd+S / Issue #41: Cmd+O, Cmd+N, Cmd+Shift+S)",
     "  document.addEventListener('keydown', function(e) {",
     "    var editor = document.getElementById('editor');",
-    "    if (e.metaKey && e.shiftKey && (e.key === 's' || e.key === 'S')) {",
+    "    var key = e.key.toLowerCase();",
+    "    if (e.metaKey && e.shiftKey && key === 's') {",
     "      // Cmd+Shift+S: 別名で保存 — Cmd+S より先にチェックすること",
     "      e.preventDefault();",
     "      window.__bridge__.saveAs(editor.value);",
-    "    } else if (e.metaKey && !e.shiftKey && e.key === 's') {",
+    "    } else if (e.metaKey && !e.shiftKey && key === 's') {",
     "      // Cmd+S: 上書き保存",
     "      e.preventDefault();",
     "      window.__bridge__.save(editor.value);",
-    "    } else if (e.metaKey && !e.shiftKey && (e.key === 'o' || e.key === 'O')) {",
+    "    } else if (e.metaKey && !e.shiftKey && key === 'o') {",
     "      // Cmd+O: ファイルを開く",
     "      e.preventDefault();",
     "      window.__bridge__.openFile();",
-    "    } else if (e.metaKey && !e.shiftKey && (e.key === 'n' || e.key === 'N')) {",
+    "    } else if (e.metaKey && !e.shiftKey && key === 'n') {",
     "      // Cmd+N: 新規作成",
     "      e.preventDefault();",
     "      window.__bridge__.newDocument();",
@@ -395,10 +392,10 @@ async fn main {
     match g_file_path.val {
       // ファイルパスなし → エラー通知
       None =>
-        respond_save_error(w, seq, "ファイルパスが指定されていません。ファイルを開いてから保存してください。")
+        respond_error(w, seq, "ファイルパスが指定されていません。ファイルを開いてから保存してください。", "onSaveResponse")
       Some(path) =>
         match parse_string_arg(req) {
-          None => respond_save_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
+          None => respond_error(w, seq, "内部エラー: リクエスト解析に失敗しました。", "onSaveResponse")
           Some(content) => {
             let ret = @ffi.save_file_sync(path, content)
             if ret == 0 {
@@ -409,7 +406,7 @@ async fn main {
               } else {
                 "書き込みエラー"
               }
-              respond_save_error(w, seq, msg)
+              respond_error(w, seq, msg, "onSaveResponse")
             }
           }
         }
@@ -448,7 +445,7 @@ async fn main {
   // saveAs コールバック（Cmd+Shift+S: NSSavePanel → 別名で保存）
   @ffi.bind(w, "saveAs", fn(seq, req) {
     match parse_string_arg(req) {
-      None => respond_save_as_error(w, seq, "内部エラー: リクエスト解析に失敗しました。")
+      None => respond_error(w, seq, "内部エラー: リクエスト解析に失敗しました。", "onSaveAsResponse")
       Some(content) =>
         match @ffi.show_save_panel() {
           None => {
@@ -471,7 +468,7 @@ async fn main {
               } else {
                 "書き込みエラー"
               }
-              respond_save_as_error(w, seq, msg)
+              respond_error(w, seq, msg, "onSaveAsResponse")
             }
           }
         }

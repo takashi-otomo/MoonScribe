@@ -55,9 +55,8 @@ int moonscribe_open_panel(char *buf, int buf_size) {
             if (response == NSModalResponseOK && panel.URL != nil) {
                 const char *utf8 = [panel.URL.path UTF8String];
                 if (utf8) {
-                    strncpy(buf, utf8, (size_t)(buf_size - 1));
-                    buf[buf_size - 1] = '\0';
-                    result = (int)strlen(buf);
+                    int written = snprintf(buf, (size_t)buf_size, "%s", utf8);
+                    result = (written >= 0 && written < buf_size) ? written : -1;
                 }
             }
         }
@@ -90,9 +89,8 @@ int moonscribe_save_panel(char *buf, int buf_size) {
             if (response == NSModalResponseOK && panel.URL != nil) {
                 const char *utf8 = [panel.URL.path UTF8String];
                 if (utf8) {
-                    strncpy(buf, utf8, (size_t)(buf_size - 1));
-                    buf[buf_size - 1] = '\0';
-                    result = (int)strlen(buf);
+                    int written = snprintf(buf, (size_t)buf_size, "%s", utf8);
+                    result = (written >= 0 && written < buf_size) ? written : -1;
                 }
             }
         }

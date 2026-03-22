@@ -212,32 +212,32 @@ test "web_html: __native__.setInitialContentOrQueue ヘルパーが定義され�
 
 test "web_html: Cmd+O ショートカット（openFile）が含まれる (Issue #41)" {
   // Given: Cmd+O でファイル選択ダイアログを開くショートカットが登録されていること
-  // 現状: keydown ハンドラに Cmd+O の分岐がないため RED
   let html = web_html()
-  // When / Then: e.metaKey と e.key === 'o'/'O' の組み合わせが存在すること（コメント内の文字列では不十分）
+  // When / Then: e.metaKey と key（toLowerCase正規化済み）=== 'o' の組み合わせが存在すること
   let has_open = html.contains("e.metaKey") &&
-    (html.contains("e.key === 'o'") || html.contains("e.key === 'O'"))
+    html.contains("toLowerCase") &&
+    html.contains("key === 'o'")
   assert_eq(has_open, true)
 }
 
 test "web_html: Cmd+N ショートカット（newDocument）が含まれる (Issue #41)" {
   // Given: Cmd+N で新規作成するショートカットが登録されていること
-  // 現状: keydown ハンドラに Cmd+N の分岐がないため RED
   let html = web_html()
-  // When / Then: e.metaKey と e.key === 'n'/'N' の組み合わせが存在すること
+  // When / Then: e.metaKey と key（toLowerCase正規化済み）=== 'n' の組み合わせが存在すること
   let has_new = html.contains("e.metaKey") &&
-    (html.contains("e.key === 'n'") || html.contains("e.key === 'N'"))
+    html.contains("toLowerCase") &&
+    html.contains("key === 'n'")
   assert_eq(has_new, true)
 }
 
 test "web_html: Cmd+Shift+S ショートカット（saveAs）が含まれる (Issue #41)" {
   // Given: Cmd+Shift+S で別名で保存するショートカットが登録されていること
-  // 現状: keydown ハンドラに Cmd+Shift+S の分岐がないため RED
   let html = web_html()
-  // When / Then: e.metaKey, e.shiftKey, e.key === 's'/'S' の組み合わせが存在すること
+  // When / Then: e.metaKey, e.shiftKey, key（toLowerCase正規化済み）=== 's' の組み合わせが存在すること
   let has_save_as = html.contains("e.metaKey") &&
     html.contains("e.shiftKey") &&
-    (html.contains("e.key === 's'") || html.contains("e.key === 'S'"))
+    html.contains("toLowerCase") &&
+    html.contains("key === 's'")
   assert_eq(has_save_as, true)
 }
 
