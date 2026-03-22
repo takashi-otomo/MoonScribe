@@ -19,8 +19,10 @@ export function escapeHtml(text) {
 
 // 許可タグ・プロトコル（DOM ベースサニタイズ用）
 const _ALLOWED_TAGS = new Set([
-  'h1', 'h2', 'h3', 'p', 'strong', 'em', 'code', 'pre',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'p', 'strong', 'em', 'code', 'pre',
   'a', 'br', 'ul', 'ol', 'li', 'blockquote',
+  'img', 'input',
 ]);
 const _SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
