@@ -208,4 +208,36 @@ describe('renderMarkdown', () => {
     assert.ok(result.includes('src="https://example.com/img.png"'), `src なし: ${result}`);
     assert.ok(result.includes('alt="alt text"'), `alt なし: ${result}`);
   });
+
+  // --- P0: URL セキュリティ（gemini-code-assist P0 指摘対応） ---
+
+  test('P0: [link](javascript:alert(1)) の href が # に置換される', () => {
+    // Given
+    const input = '[link](javascript:alert(1))';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(!result.includes('javascript:'), `javascript: スキームが残っている: ${result}`);
+    assert.ok(result.includes('href="#"'), `href が # に置換されていない: ${result}`);
+  });
+
+  test('P0: ![alt](javascript:alert(1)) の src が # に置換される', () => {
+    // Given
+    const input = '![img](javascript:alert(1))';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(!result.includes('javascript:'), `javascript: スキームが残っている: ${result}`);
+    assert.ok(result.includes('src="#"'), `src が # に置換されていない: ${result}`);
+  });
+
+  test('P0: alt 属性内の " がエスケープされる', () => {
+    // Given
+    const input = '![alt"text](https://example.com/img.png)';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(!result.includes('alt="alt"text"'), `alt の " がエスケープされていない: ${result}`);
+    assert.ok(result.includes('alt="alt&quot;text"'), `alt のエスケープが見つからない: ${result}`);
+  });
 });

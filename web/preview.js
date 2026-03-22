@@ -32,10 +32,26 @@ export function renderMarkdown(text) {
 
   // --- Step 2: 残テキストに Markdown 変換を適用 ---
 
+  // URL のプロトコルを検証するヘルパー（相対URLも許可）
+  const isSafeUrl = (url) => {
+    try {
+      const proto = new URL(url, 'https://localhost/').protocol;
+      return ['http:', 'https:', 'mailto:'].includes(proto);
+    } catch (_) {
+      return false;
+    }
+  };
+
   // 画像（リンクより先に処理）
-  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">');
+  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+    const safeSrc = isSafeUrl(src) ? src : '#';
+    return `<img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(alt)}">`;
+  });
   // リンク
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => {
+    const safeHref = isSafeUrl(href) ? href : '#';
+    return `<a href="${escapeHtml(safeHref)}">${text}</a>`;
+  });
 
   // 見出し（h6 → h5 → h4 → h3 → h2 → h1 の順に処理して誤マッチを防ぐ）
   html = html
@@ -47,6 +63,9 @@ export function renderMarkdown(text) {
     .replace(/^# (.+)$/gm, '<h1>$1</h1>');
 
   // 引用
+  // NOTE: ネストされたブロック要素（例: `> - item`）は未対応（暫定実装の制限）。
+  // 各置換処理が独立しているため、引用内のリスト等を再帰的に処理できない。
+  // 根本的な解決には AST ベースのパーサーが必要（Native Markdown Bridge への移行で解消予定）。
   html = html.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
 
   // タスクリスト（箇条書きより先に処理）
