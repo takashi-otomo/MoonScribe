@@ -50,7 +50,7 @@ export function renderMarkdown(text) {
   // リンク
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => {
     const safeHref = isSafeUrl(href) ? href : '#';
-    return `<a href="${escapeHtml(safeHref)}">${text}</a>`;
+    return `<a href="${escapeHtml(safeHref)}">${escapeHtml(text)}</a>`;
   });
 
   // 見出し（h6 → h5 → h4 → h3 → h2 → h1 の順に処理して誤マッチを防ぐ）
