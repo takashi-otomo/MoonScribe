@@ -20,7 +20,7 @@
 
 ## 5. macOS `.app` バンドル化
 - [ ] **構成:** `MoonScribe.app/` 内に実行バイナリと `Resources` を配置。
-- [ ] **アイコン・メタデータ:** `Info.plist`, `AppIcon.icns` の設定。
+- [ ] **アイコン・メタデータ:** `Info.plist` の設定、`AppIcon.icns` 作成済み。
 - [ ] **CLI 起動:** アプリ内の実行バイナリへのエイリアス設定の推奨手順を作成。
 
 ## 6. 最終調整と検証
