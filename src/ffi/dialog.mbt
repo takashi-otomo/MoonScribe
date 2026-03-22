@@ -39,13 +39,11 @@ extern "C" fn ffi_read_file_sync(
 /// @utf8.decode でバッファ全体をデコードし、最初の null 文字（U+0000）までを返す。
 /// macOS のファイルパスと UTF-8 テキストコンテンツには null バイトが含まれないため安全。
 pub fn buf_to_string(buf : Bytes) -> String? {
-  let full = try @utf8.decode(buf) catch { _ => return None }
-  let s_len = full.length()
   let mut len = 0
-  while len < s_len && full[len] != '\u0000' {
+  while len < buf.length() && buf[len] != b'\x00' {
     len = len + 1
   }
-  Some(full[0:len].to_string())
+  try { Some(@utf8.decode(buf[0:len])) } catch { _ => None }
 }
 
 // ============================================================

@@ -119,6 +119,21 @@ window.__bridge__ = {
       new CustomEvent('saveAsResponse', { detail: { success, path } }),
     );
   },
+
+  /**
+   * Called by the native layer via eval_js() after a newDocument operation.
+   * Dispatches a CustomEvent('initialContent') with empty string to clear the editor,
+   * and resets the document title.
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
+   */
+  onNewDocumentResponse() {
+    window.dispatchEvent(new CustomEvent('initialContent', { detail: '' }));
+    if (typeof document !== 'undefined') {
+      document.title = 'MoonScribe';
+    }
+  },
 };
 
 // Issue #30 + #32: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する

@@ -111,10 +111,13 @@ int moonscribe_read_file_sync(const char *path, char *buf, int buf_size) {
     FILE *f = fopen(path, "rb");
     if (!f) return -1;
 
-    int read = (int)fread(buf, 1, (size_t)(buf_size - 1), f);
+    size_t items_read = fread(buf, 1, (size_t)(buf_size - 1), f);
+    if (ferror(f)) {
+        fclose(f);
+        return -1;
+    }
     fclose(f);
 
-    if (read < 0) return -1;
-    buf[read] = '\0';
-    return read;
+    buf[items_read] = '\0';
+    return (int)items_read;
 }

@@ -295,3 +295,26 @@ test('onSaveAsResponse(false, ""): キャンセル時に saveAsResponse イベ�
   assert.ok(result !== null, 'saveAsResponse イベントが発火していない');
   assert.equal(result.success, false);
 });
+
+// =============================================
+// Issue #41 / Review P0: onNewDocumentResponse
+// =============================================
+
+test('window.__bridge__.onNewDocumentResponse が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.onNewDocumentResponse, 'function');
+});
+
+test('onNewDocumentResponse: initialContent イベントが空文字で発火する', () => {
+  // Given
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
+  // When
+  global.window.__bridge__.onNewDocumentResponse();
+
+  // Then
+  assert.ok(received !== null, 'initialContent イベントが発火していない');
+  assert.equal(received, '', 'initialContent の detail は空文字であること');
+});

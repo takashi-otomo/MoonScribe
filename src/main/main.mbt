@@ -313,6 +313,11 @@ pub fn web_html() -> String {
     "      } else if (path) {",
     "        showToast('保存失敗: ' + path, 'error');",
     "      }",
+    "    },",
+    "    onNewDocumentResponse: function() {",
+    "      window.dispatchEvent(new CustomEvent('initialContent', { detail: '' }));",
+    "      document.title = 'MoonScribe';",
+    "      showToast('新規ドキュメント', 'success');",
     "    }",
     "  };",
     "  // Issue #30 + #32: DOM 準備完了後にペンディング中の初期コンテンツを処理する",
@@ -476,8 +481,7 @@ async fn main {
   @ffi.bind(w, "newDocument", fn(seq, _req) {
     g_file_path.val = None
     @ffi.return_response(w, seq, 0, "{}")
-    @ffi.eval_js(w, "window.__bridge__.setInitialContent('')")
-    @ffi.eval_js(w, "document.title = 'MoonScribe'")
+    @ffi.eval_js(w, "window.__bridge__.onNewDocumentResponse()")
   })
   @ffi.run(w)
 }
