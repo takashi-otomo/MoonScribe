@@ -56,6 +56,84 @@ window.__bridge__ = {
       new CustomEvent('saveResponse', { detail: { success, message } }),
     );
   },
+
+  // Issue #41: ファイル操作 GUI — 新規作成・開く・別名で保存
+
+  /**
+   * Requests the native layer to open a file via NSOpenPanel.
+   * Calls the native-bound `window.openFile()` registered via webview_bind.
+   */
+  openFile() {
+    if (typeof window.openFile === 'function') {
+      window.openFile();
+    }
+  },
+
+  /**
+   * Requests the native layer to save content to a new path via NSSavePanel.
+   * Calls the native-bound `window.saveAs(content)` registered via webview_bind.
+   * @param {string} content - The Markdown text to save
+   */
+  saveAs(content) {
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(content);
+    }
+  },
+
+  /**
+   * Requests the native layer to reset the document (new document).
+   * Calls the native-bound `window.newDocument()` registered via webview_bind.
+   */
+  newDocument() {
+    if (typeof window.newDocument === 'function') {
+      window.newDocument();
+    }
+  },
+
+  /**
+   * Called by the native layer via eval_js() after an openFile attempt.
+   * Dispatches a CustomEvent('openFileResponse').
+   * @param {boolean} success - Whether the file was opened (false = cancelled or error)
+   * @param {string} path - The opened file path; empty string on cancel, error message on error
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
+   */
+  onOpenFileResponse(success, path) {
+    window.dispatchEvent(
+      new CustomEvent('openFileResponse', { detail: { success, path } }),
+    );
+  },
+
+  /**
+   * Called by the native layer via eval_js() after a saveAs attempt.
+   * Dispatches a CustomEvent('saveAsResponse').
+   * @param {boolean} success - Whether the save succeeded (false = cancelled or error)
+   * @param {string} path - The saved file path on success; empty string on cancel; error message on error
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
+   */
+  onSaveAsResponse(success, path) {
+    window.dispatchEvent(
+      new CustomEvent('saveAsResponse', { detail: { success, path } }),
+    );
+  },
+
+  /**
+   * Called by the native layer via eval_js() after a newDocument operation.
+   * Dispatches a CustomEvent('initialContent') with empty string to clear the editor,
+   * and resets the document title.
+   *
+   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
+   * This file is kept in sync for JS unit testing.
+   */
+  onNewDocumentResponse() {
+    window.dispatchEvent(new CustomEvent('initialContent', { detail: '' }));
+    if (typeof document !== 'undefined') {
+      document.title = 'MoonScribe';
+    }
+  },
 };
 
 // Issue #30 + #32: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する

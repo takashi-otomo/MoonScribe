@@ -15,7 +15,7 @@
   "supported-targets": "native",
   "link": {
     "native": {
-      "cc-link-flags": "src/ffi/save_io.c .mooncakes/justjavac/webview/lib/libwebview.0.12.0.dylib -Wl,-rpath,@executable_path/../../../../../../lib"
+      "cc-link-flags": "src/ffi/save_io.c src/ffi/dialog.m -framework AppKit -framework UniformTypeIdentifiers .mooncakes/justjavac/webview/lib/libwebview.0.12.0.dylib -Wl,-rpath,@executable_path/../../../../../../lib"
     }
   }
 }

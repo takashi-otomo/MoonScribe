@@ -150,3 +150,171 @@ test('onSaveResponse(false, msg): saveResponse error イベントが発火する
   assert.equal(result.success, false);
   assert.equal(result.message, 'no file path');
 });
+
+// =============================================
+// Issue #41: openFile / saveAs / newDocument
+// =============================================
+
+test('window.__bridge__.openFile が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.openFile, 'function');
+});
+
+test('window.__bridge__.saveAs が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.saveAs, 'function');
+});
+
+test('window.__bridge__.newDocument が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.newDocument, 'function');
+});
+
+test('openFile: window.openFile が存在すれば呼び出される', () => {
+  // Given
+  let called = false;
+  global.window.openFile = () => { called = true; };
+
+  // When
+  global.window.__bridge__.openFile();
+
+  // Then
+  assert.ok(called);
+  delete global.window.openFile;
+});
+
+test('openFile: window.openFile が存在しなくてもクラッシュしない', () => {
+  // Given: webview_bind 前の状態
+  delete global.window.openFile;
+
+  // Then: 例外がスローされないこと
+  assert.doesNotThrow(() => {
+    global.window.__bridge__.openFile();
+  });
+});
+
+test('saveAs: window.saveAs がコンテンツで呼び出される', () => {
+  // Given
+  let savedContent = null;
+  global.window.saveAs = (content) => { savedContent = content; };
+
+  // When
+  global.window.__bridge__.saveAs('# Hello World');
+
+  // Then
+  assert.equal(savedContent, '# Hello World');
+  delete global.window.saveAs;
+});
+
+test('saveAs: window.saveAs が存在しなくてもクラッシュしない', () => {
+  // Given: webview_bind 前の状態
+  delete global.window.saveAs;
+
+  // Then: 例外がスローされないこと
+  assert.doesNotThrow(() => {
+    global.window.__bridge__.saveAs('# Content');
+  });
+});
+
+test('newDocument: window.newDocument が存在すれば呼び出される', () => {
+  // Given
+  let called = false;
+  global.window.newDocument = () => { called = true; };
+
+  // When
+  global.window.__bridge__.newDocument();
+
+  // Then
+  assert.ok(called);
+  delete global.window.newDocument;
+});
+
+test('newDocument: window.newDocument が存在しなくてもクラッシュしない', () => {
+  // Given: webview_bind 前の状態
+  delete global.window.newDocument;
+
+  // Then: 例外がスローされないこと
+  assert.doesNotThrow(() => {
+    global.window.__bridge__.newDocument();
+  });
+});
+
+test('onOpenFileResponse(true, path): openFileResponse イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('openFileResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onOpenFileResponse(true, '/path/to/file.md');
+
+  // Then
+  assert.ok(result !== null, 'openFileResponse イベントが発火していない');
+  assert.equal(result.success, true);
+  assert.equal(result.path, '/path/to/file.md');
+});
+
+test('onOpenFileResponse(false, ""): キャンセル時に openFileResponse イベントが発火する', () => {
+  // Given: ユーザーがダイアログをキャンセルした場合
+  let result = null;
+  global.window.addEventListener('openFileResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onOpenFileResponse(false, '');
+
+  // Then
+  assert.ok(result !== null, 'openFileResponse イベントが発火していない');
+  assert.equal(result.success, false);
+});
+
+test('onSaveAsResponse(true, path): saveAsResponse イベントが発火する', () => {
+  // Given
+  let result = null;
+  global.window.addEventListener('saveAsResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveAsResponse(true, '/path/to/new.md');
+
+  // Then
+  assert.ok(result !== null, 'saveAsResponse イベントが発火していない');
+  assert.equal(result.success, true);
+  assert.equal(result.path, '/path/to/new.md');
+});
+
+test('onSaveAsResponse(false, ""): キャンセル時に saveAsResponse イベントが発火する', () => {
+  // Given: ユーザーがダイアログをキャンセルした場合
+  let result = null;
+  global.window.addEventListener('saveAsResponse', (e) => { result = e.detail; });
+
+  // When
+  global.window.__bridge__.onSaveAsResponse(false, '');
+
+  // Then
+  assert.ok(result !== null, 'saveAsResponse イベントが発火していない');
+  assert.equal(result.success, false);
+});
+
+// =============================================
+// Issue #41 / Review P0: onNewDocumentResponse
+// =============================================
+
+test('window.__bridge__.onNewDocumentResponse が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.onNewDocumentResponse, 'function');
+});
+
+test('onNewDocumentResponse: initialContent イベントが空文字で発火する', () => {
+  // Given
+  let received = null;
+  global.window.addEventListener('initialContent', (e) => { received = e.detail; });
+
+  // When
+  global.window.__bridge__.onNewDocumentResponse();
+
+  // Then
+  assert.ok(received !== null, 'initialContent イベントが発火していない');
+  assert.equal(received, '', 'initialContent の detail は空文字であること');
+});

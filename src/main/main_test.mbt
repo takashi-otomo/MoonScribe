@@ -204,3 +204,100 @@ test "web_html: __native__.setInitialContentOrQueue ヘルパーが定義され�
     true,
   )
 }
+
+// =============================================
+// web_html のテスト (Issue #41)
+// ファイル操作 GUI — Cmd+O / Cmd+N / Cmd+Shift+S
+// =============================================
+
+test "web_html: Cmd+O ショートカット（openFile）が含まれる (Issue #41)" {
+  // Given: Cmd+O でファイル選択ダイアログを開くショートカットが登録されていること
+  let html = web_html()
+  // When / Then: e.metaKey と key（toLowerCase正規化済み）=== 'o' の組み合わせが存在すること
+  let has_open = html.contains("e.metaKey") &&
+    html.contains("toLowerCase") &&
+    html.contains("key === 'o'")
+  assert_eq(has_open, true)
+}
+
+test "web_html: Cmd+N ショートカット（newDocument）が含まれる (Issue #41)" {
+  // Given: Cmd+N で新規作成するショートカットが登録されていること
+  let html = web_html()
+  // When / Then: e.metaKey と key（toLowerCase正規化済み）=== 'n' の組み合わせが存在すること
+  let has_new = html.contains("e.metaKey") &&
+    html.contains("toLowerCase") &&
+    html.contains("key === 'n'")
+  assert_eq(has_new, true)
+}
+
+test "web_html: Cmd+Shift+S ショートカット（saveAs）が含まれる (Issue #41)" {
+  // Given: Cmd+Shift+S で別名で保存するショートカットが登録されていること
+  let html = web_html()
+  // When / Then: e.metaKey, e.shiftKey, key（toLowerCase正規化済み）=== 's' の組み合わせが存在すること
+  let has_save_as = html.contains("e.metaKey") &&
+    html.contains("e.shiftKey") &&
+    html.contains("toLowerCase") &&
+    html.contains("key === 's'")
+  assert_eq(has_save_as, true)
+}
+
+// =============================================
+// parse_string_arg のテスト (Issue #41)
+// parse_save_req を parse_string_arg にリネームして汎用化する。
+// save/openFile/saveAs コールバックすべてが同じ「JSON配列から文字列を取り出す」
+// ロジックを共有するため一本化する。
+// =============================================
+
+test "parse_string_arg: 有効な JSON 配列から文字列を取り出す" {
+  // Given
+  let req = @utf8.encode("[\"hello\"]")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, Some("hello"))
+}
+
+test "parse_string_arg: 空文字を含む配列を処理する" {
+  // Given
+  let req = @utf8.encode("[\"\"]")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, Some(""))
+}
+
+test "parse_string_arg: 不正な JSON は None を返す" {
+  // Given
+  let req = @utf8.encode("invalid json")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, None)
+}
+
+test "parse_string_arg: 文字列でない値は None を返す" {
+  // Given: 文字列以外の JSON 値（数値）
+  let req = @utf8.encode("[123]")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, None)
+}
+
+test "parse_string_arg: 日本語パスを正しく取り出す" {
+  // Given: 日本語を含むファイルパス
+  let req = @utf8.encode("[\"/Users/user/書類/メモ.md\"]")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, Some("/Users/user/書類/メモ.md"))
+}
+
+test "parse_string_arg: 空配列は None を返す" {
+  // Given: 引数なしの呼び出し（webview_bind が空配列を渡す場合）
+  let req = @utf8.encode("[]")
+  // When
+  let result = parse_string_arg(req)
+  // Then
+  assert_eq(result, None)
+}
