@@ -20,6 +20,7 @@
  */
 
 #include "moonbit.h"
+#include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -62,7 +63,12 @@ static moonbit_bytes_t c_str_to_moonbit_bytes(const char *str) {
     if (!str) {
         return moonbit_make_bytes(0, 0);
     }
-    int32_t len = (int32_t)strlen(str);
+    size_t slen = strlen(str);
+    /* Guard against integer overflow: moonbit_make_bytes takes int32_t */
+    if (slen > (size_t)INT32_MAX) {
+        return moonbit_make_bytes(0, 0);
+    }
+    int32_t len = (int32_t)slen;
     moonbit_bytes_t bytes = moonbit_make_bytes(len, 0);
     if (len > 0) {
         memcpy(bytes, str, (size_t)len);
