@@ -459,10 +459,10 @@ test('Phase3-P0-3: setupIpcListeners: initialContent IPC を onFileContent に�
   global.window.__bridge__.setupIpcListeners();
   assert.ok(typeof onCallbacks['initialContent'] === 'function', 'initialContent リスナーが未登録');
 
-  // When: Bun から initialContent IPC が届く ({ text, filePath })
+  // When: Bun から initialContent IPC が届く ({ content, filePath })
   let receivedDetail = null;
   global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
-  onCallbacks['initialContent']({ filePath: '/docs/readme.md', text: '# Hello' });
+  onCallbacks['initialContent']({ filePath: '/docs/readme.md', content: '# Hello' });
 
   // Then: onFileContent 経由で { content, filePath } CustomEvent が発火する
   assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');

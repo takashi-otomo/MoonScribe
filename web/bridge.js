@@ -162,9 +162,9 @@ if (typeof document !== 'undefined') {
 window.__bridge__.setupIpcListeners = function () {
   if (!window.__electrobun__ || typeof window.__electrobun__.on !== 'function') return;
 
-  // 起動時ファイル内容 (Bun → JS: { text, filePath })
+  // 起動時ファイル内容 (Bun → JS: { content, filePath })
   window.__electrobun__.on('initialContent', function (data) {
-    window.__bridge__.onFileContent(data && data.filePath ? data.filePath : '', data && data.text != null ? data.text : '');
+    window.__bridge__.onFileContent(data && data.filePath ? data.filePath : '', data && data.content != null ? data.content : '');
   });
 
   // ダイアログ選択後コンテンツ (Bun → JS: { filePath, content })

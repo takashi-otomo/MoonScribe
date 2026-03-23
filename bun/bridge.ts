@@ -34,6 +34,7 @@
  */
 import { dlopen, FFIType } from "bun:ffi";
 import { resolve } from "path";
+import { existsSync } from "fs";
 
 const PATH_BUF_SIZE = 4096;
 
@@ -106,8 +107,10 @@ export function onSave(filePath: string, content: string): { success: boolean } 
  */
 export function onOpenFile(filePath: string): { success: boolean; content: string } {
   if (!filePath) return { success: false, content: "" };
+  // existsSync で先にファイル存在確認（FFI は空ファイルとエラーを区別できないため）
+  if (!existsSync(filePath)) return { success: false, content: "" };
   const content = (moonscribe_read(filePath) as string | null) ?? "";
-  return { success: content.length > 0, content };
+  return { success: true, content };
 }
 
 /**

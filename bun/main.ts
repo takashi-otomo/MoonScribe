@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   if (cliFilePath) {
     const { success, content } = onOpenFile(cliFilePath);
     if (success) {
-      Electrobun.events.send("initialContent", { text: content, filePath: cliFilePath });
+      Electrobun.events.send("initialContent", { content, filePath: cliFilePath });
     }
   }
 
