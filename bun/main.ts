@@ -21,6 +21,11 @@ async function main(): Promise<void> {
   // CLI 引数からファイルパスを取得
   const cliFilePath = process.argv[2] ?? "";
 
+  // Security: 保存可能なパスをホワイトリストで管理する（パストラバーサル防止）
+  // CLI 起動またはダイアログで開いたパスのみ保存を許可する。
+  const allowedFilePaths = new Set<string>();
+  if (cliFilePath) allowedFilePaths.add(cliFilePath);
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { BrowserView, Electrobun } = await import("electrobun") as any;
 
@@ -43,7 +48,12 @@ async function main(): Promise<void> {
 
   // JS → Bun: ファイル保存
   Electrobun.events.on("saveFile", (data: { filePath: string; content: string }) => {
-    const result = onSave(data.filePath, data.content);
+    // Security: filePath がホワイトリストにあるパスか検証する
+    if (typeof data?.filePath !== "string" || !allowedFilePaths.has(data.filePath)) {
+      Electrobun.events.send("saveResponse", { success: false, message: "保存が許可されていないパスです" });
+      return;
+    }
+    const result = onSave(data.filePath, data.content ?? "");
     Electrobun.events.send("saveResponse", {
       success: result.success,
       message: result.success ? "" : "保存に失敗しました",
@@ -54,6 +64,9 @@ async function main(): Promise<void> {
   Electrobun.events.on("openFileDialog", () => {
     const panel = onShowOpenPanel();
     if (!panel.success) return;
+
+    // ダイアログで選択したパスをホワイトリストに追加
+    allowedFilePaths.add(panel.path);
 
     const { success, content } = onOpenFile(panel.path);
     if (success) {
