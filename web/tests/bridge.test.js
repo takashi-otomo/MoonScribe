@@ -113,18 +113,20 @@ test('onSaveResponse(true, ""): saveResponse success イベントが発火する
   assert.equal(result.message, '');
 });
 
-// P1-1: save が window.save（webview_bind で登録された Native 関数）を呼ぶことの確認
-test('save: window.save がコンテンツで呼び出される', () => {
-  // Given
-  let savedContent = null;
-  global.window.save = (content) => { savedContent = content; };
+// Phase 3: save は Electrobun IPC "saveFile" を使う（webview_bind 廃止）
+test('save: Electrobun IPC "saveFile" イベントでコンテンツを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.save('# Hello World');
 
-  // Then
-  assert.equal(savedContent, '# Hello World');
-  delete global.window.save;
+  // Then: IPC saveFile イベントが送信されコンテンツが含まれる
+  const ev = sent.find(s => s.e === 'saveFile');
+  assert.ok(ev !== undefined, 'saveFile IPC が送信されていない');
+  assert.equal(ev.d.content, '# Hello World');
+  delete global.window.__electrobun__;
 });
 
 test('save: window.save が存在しなくてもクラッシュしない', () => {
@@ -173,17 +175,19 @@ test('window.__bridge__.newDocument が定義されている', () => {
   assert.equal(typeof global.window.__bridge__.newDocument, 'function');
 });
 
-test('openFile: window.openFile が存在すれば呼び出される', () => {
-  // Given
-  let called = false;
-  global.window.openFile = () => { called = true; };
+// Phase 3: openFile は Electrobun IPC "openFileDialog" を使う（webview_bind 廃止）
+test('openFile: Electrobun IPC "openFileDialog" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.openFile();
 
-  // Then
-  assert.ok(called);
-  delete global.window.openFile;
+  // Then: openFileDialog IPC イベントが送信される
+  const ev = sent.find(s => s.e === 'openFileDialog');
+  assert.ok(ev !== undefined, 'openFileDialog IPC が送信されていない');
+  delete global.window.__electrobun__;
 });
 
 test('openFile: window.openFile が存在しなくてもクラッシュしない', () => {
@@ -196,17 +200,20 @@ test('openFile: window.openFile が存在しなくてもクラッシュしない
   });
 });
 
-test('saveAs: window.saveAs がコンテンツで呼び出される', () => {
-  // Given
-  let savedContent = null;
-  global.window.saveAs = (content) => { savedContent = content; };
+// Phase 3: saveAs は Electrobun IPC "saveAs" を使う
+test('saveAs: Electrobun IPC "saveAs" イベントでコンテンツを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.saveAs('# Hello World');
 
-  // Then
-  assert.equal(savedContent, '# Hello World');
-  delete global.window.saveAs;
+  // Then: saveAs IPC イベントが送信されコンテンツが含まれる
+  const ev = sent.find(s => s.e === 'saveAs');
+  assert.ok(ev !== undefined, 'saveAs IPC が送信されていない');
+  assert.equal(ev.d.content, '# Hello World');
+  delete global.window.__electrobun__;
 });
 
 test('saveAs: window.saveAs が存在しなくてもクラッシュしない', () => {
@@ -219,17 +226,19 @@ test('saveAs: window.saveAs が存在しなくてもクラッシュしない', (
   });
 });
 
-test('newDocument: window.newDocument が存在すれば呼び出される', () => {
-  // Given
-  let called = false;
-  global.window.newDocument = () => { called = true; };
+// Phase 3: newDocument は Electrobun IPC "newDocument" を使う
+test('newDocument: Electrobun IPC "newDocument" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.newDocument();
 
-  // Then
-  assert.ok(called);
-  delete global.window.newDocument;
+  // Then: newDocument IPC イベントが送信される
+  const ev = sent.find(s => s.e === 'newDocument');
+  assert.ok(ev !== undefined, 'newDocument IPC が送信されていない');
+  delete global.window.__electrobun__;
 });
 
 test('newDocument: window.newDocument が存在しなくてもクラッシュしない', () => {
@@ -317,4 +326,207 @@ test('onNewDocumentResponse: initialContent イベントが空文字で発火す
   // Then
   assert.ok(received !== null, 'initialContent イベントが発火していない');
   assert.equal(received, '', 'initialContent の detail は空文字であること');
+});
+
+// ============================================================
+// Phase 3: Electrobun IPC クライアントテスト (Issue #57)
+//
+// RED: 現状の bridge.js は window.save / window.openFile (webview_bind) を
+//      使用しているため、以下の IPC 送信テストは失敗する。
+//      Flow 03 で bridge.js を Electrobun IPC クライアントに書き換えて GREEN にする。
+//
+// IPC 抽象: window.__electrobun__ = { send(event, data), on(event, cb) }
+//   Electrobun が WebView に inject するオブジェクトをモックする。
+// ============================================================
+
+let ipcSent = [];
+
+function setupIpcMock() {
+  ipcSent = [];
+  global.window.__electrobun__ = {
+    send: (event, data) => { ipcSent.push({ event, data }); },
+    on: () => {},
+  };
+}
+
+// ---- JS → Bun (送信) ----------------------------------------
+
+test('Phase3: save: Electrobun IPC "saveFile" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.save('# Hello IPC');
+
+  // Then: window.save ではなく IPC saveFile イベントが送信される
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.equal(saveFile.data.content, '# Hello IPC');
+});
+
+test('Phase3: save: IPC ペイロードに filePath が含まれる', () => {
+  // Given
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.save('# Content');
+
+  // Then: data に filePath キーが存在する
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.ok('filePath' in saveFile.data, 'data に filePath が含まれていない');
+});
+
+test('Phase3: openFile: Electrobun IPC "openFileDialog" イベントを送信する', () => {
+  // Given
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.openFile();
+
+  // Then: window.openFile ではなく IPC openFileDialog イベントが送信される
+  const openDialog = ipcSent.find(e => e.event === 'openFileDialog');
+  assert.ok(openDialog !== undefined, 'openFileDialog IPC イベントが送信されていない');
+});
+
+// ---- Bun → JS (受信) ----------------------------------------
+
+test('Phase3: onFileContent が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then: Phase 3 で追加される受信ハンドラが存在する
+  assert.equal(typeof global.window.__bridge__.onFileContent, 'function',
+    'window.__bridge__.onFileContent が定義されていない');
+});
+
+test('Phase3: onFileContent: initialContent CustomEvent が { content, filePath } で発火する', () => {
+  // Given: IPC 仕様 "initialContent = 起動時ファイル内容 + ファイルパス" (design.md 4.2)
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+
+  // When: Bun 側から fileContent IPC が届いたときの処理を呼ぶ
+  global.window.__bridge__.onFileContent('/path/to/file.md', '# File Content');
+
+  // Then: initialContent CustomEvent の detail が { content, filePath } オブジェクト
+  assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');
+  assert.ok(
+    typeof receivedDetail === 'object',
+    'detail はオブジェクトであること',
+  );
+  assert.equal(receivedDetail.content, '# File Content');
+  assert.equal(receivedDetail.filePath, '/path/to/file.md');
+});
+
+test('Phase3: save: IPC filePath に現在のドキュメントパスが含まれる', () => {
+  // Given: 現在のドキュメントパスを設定（onFileContent 受信後に設定されるパス）
+  setupIpcMock();
+  global.window.__bridge__.onFileContent('/docs/readme.md', '# Doc');
+
+  // リスナーをリセットしてから save テスト
+  setupIpcMock();
+
+  // When: save() を呼ぶ
+  global.window.__bridge__.save('# Updated Content');
+
+  // Then: saveFile IPC の data.filePath が現在のドキュメントパスと一致する
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.equal(saveFile.data.filePath, '/docs/readme.md',
+    'filePath が現在のドキュメントパスと一致しない');
+});
+
+// ============================================================
+// Phase 3: IPC 受信ハンドラ登録テスト (P0-3 修正)
+//
+// bridge.js は window.__electrobun__.on() で Bun→JS IPC イベントを
+// 受信してブリッジメソッドに接続する必要がある。
+// setupIpcListeners() を呼ぶことでリスナーが登録される。
+// ============================================================
+
+test('Phase3-P0-3: setupIpcListeners が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.setupIpcListeners, 'function',
+    'window.__bridge__.setupIpcListeners が定義されていない');
+});
+
+test('Phase3-P0-3: setupIpcListeners: initialContent IPC を onFileContent に繋ぐ', () => {
+  // Given: on コールバックをキャプチャするモックを設定
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['initialContent'] === 'function', 'initialContent リスナーが未登録');
+
+  // When: Bun から initialContent IPC が届く ({ content, filePath })
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+  onCallbacks['initialContent']({ filePath: '/docs/readme.md', content: '# Hello' });
+
+  // Then: onFileContent 経由で { content, filePath } CustomEvent が発火する
+  assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');
+  assert.equal(receivedDetail.content, '# Hello');
+  assert.equal(receivedDetail.filePath, '/docs/readme.md');
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: fileContent IPC を onFileContent に繋ぐ', () => {
+  // Given
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['fileContent'] === 'function', 'fileContent リスナーが未登録');
+
+  // When: ダイアログ選択後に Bun が fileContent IPC を送信
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+  onCallbacks['fileContent']({ filePath: '/path/to/file.md', content: '# Content' });
+
+  // Then
+  assert.equal(receivedDetail?.content, '# Content');
+  assert.equal(receivedDetail?.filePath, '/path/to/file.md');
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: saveResponse IPC を onSaveResponse に繋ぐ', () => {
+  // Given
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['saveResponse'] === 'function', 'saveResponse リスナーが未登録');
+
+  // When: 保存成功応答
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+  onCallbacks['saveResponse']({ success: true, message: '' });
+
+  // Then
+  assert.equal(result?.success, true);
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: fileContent filePath が空の場合は無視する', () => {
+  // Given: キャンセル応答（filePath が空）
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+
+  // When: filePath が空の fileContent IPC
+  let fired = false;
+  global.window.addEventListener('initialContent', () => { fired = true; });
+  onCallbacks['fileContent']({ filePath: '', content: '' });
+
+  // Then: CustomEvent は発火しない
+  assert.equal(fired, false, 'filePath が空の場合は CustomEvent を発火してはならない');
+  delete global.window.__electrobun__;
 });
