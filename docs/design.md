@@ -99,7 +99,7 @@ MoonScribe/
 - **preview.js**: Markdown → HTML 変換。以下のレンダリングを担当。
   - GitHub Markdown 互換記法（表・タスクリスト・打ち消し線・脚注・絵文字・自動リンク）
   - Mermaid 記法（`mermaid.js` ライブラリ統合）
-  - シンタックスハイライト（`highlight.js` 統合）
+  - シンタックスハイライト（`highlight.js` または `Shiki` 統合）
   - スクロール同期ロジック
 - **bridge.js**: `Electrobun.events.send/on` の薄いラッパー。既存のイベント名を維持し、フロントエンド側の変更を最小化。
 - **theme.js**: ダークモード/ライトモード切り替え。OS の `prefers-color-scheme` を初期値とし、ボタンで手動切り替え可能。
