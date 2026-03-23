@@ -318,3 +318,121 @@ test('onNewDocumentResponse: initialContent イベントが空文字で発火す
   assert.ok(received !== null, 'initialContent イベントが発火していない');
   assert.equal(received, '', 'initialContent の detail は空文字であること');
 });
+
+// ============================================================
+// Phase 3: Electrobun IPC クライアントテスト (Issue #57)
+//
+// RED: 現状の bridge.js は window.save / window.openFile (webview_bind) を
+//      使用しているため、以下の IPC 送信テストは失敗する。
+//      Flow 03 で bridge.js を Electrobun IPC クライアントに書き換えて GREEN にする。
+//
+// IPC 抽象: window.__electrobun__ = { send(event, data), on(event, cb) }
+//   Electrobun が WebView に inject するオブジェクトをモックする。
+// ============================================================
+
+let ipcSent = [];
+
+function setupIpcMock() {
+  ipcSent = [];
+  global.window.__electrobun__ = {
+    send: (event, data) => { ipcSent.push({ event, data }); },
+    on: () => {},
+  };
+}
+
+// ---- JS → Bun (送信) ----------------------------------------
+
+test('Phase3: save: Electrobun IPC "saveFile" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.save('# Hello IPC');
+
+  // Then: window.save ではなく IPC saveFile イベントが送信される
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.equal(saveFile.data.content, '# Hello IPC');
+});
+
+test('Phase3: save: IPC ペイロードに filePath が含まれる', () => {
+  // Given
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.save('# Content');
+
+  // Then: data に filePath キーが存在する
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.ok('filePath' in saveFile.data, 'data に filePath が含まれていない');
+});
+
+test('Phase3: openFile: Electrobun IPC "openFileDialog" イベントを送信する', () => {
+  // Given
+  setupIpcMock();
+
+  // When
+  global.window.__bridge__.openFile();
+
+  // Then: window.openFile ではなく IPC openFileDialog イベントが送信される
+  const openDialog = ipcSent.find(e => e.event === 'openFileDialog');
+  assert.ok(openDialog !== undefined, 'openFileDialog IPC イベントが送信されていない');
+});
+
+// ---- Bun → JS (受信) ----------------------------------------
+
+test('Phase3: onFileContent が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then: Phase 3 で追加される受信ハンドラが存在する
+  assert.equal(typeof global.window.__bridge__.onFileContent, 'function',
+    'window.__bridge__.onFileContent が定義されていない');
+});
+
+test('Phase3: onFileContent: initialContent CustomEvent が発火する', () => {
+  // Given: ファイル内容の受信リスナーを設定
+  let receivedContent = null;
+  global.window.addEventListener('initialContent', (e) => { receivedContent = e.detail; });
+
+  // When: Bun 側から fileContent IPC が届いたときの処理を呼ぶ
+  global.window.__bridge__.onFileContent('/path/to/file.md', '# File Content');
+
+  // Then: initialContent CustomEvent が発火し、ファイル内容が渡される
+  assert.ok(receivedContent !== null, 'initialContent CustomEvent が発火していない');
+  assert.equal(receivedContent, '# File Content');
+});
+
+test('Phase3: onFileContent: CustomEvent detail に filePath が含まれる (DoD 1)', () => {
+  // Given: IPC 仕様 "initialContent = 起動時ファイル内容 + ファイルパス"
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+
+  // When: ファイルパスとコンテンツで呼ぶ
+  global.window.__bridge__.onFileContent('/path/to/file.md', '# Content');
+
+  // Then: detail に content と filePath の両方が含まれる
+  assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');
+  assert.ok(
+    typeof receivedDetail === 'object' && 'filePath' in receivedDetail,
+    'CustomEvent detail に filePath が含まれていない',
+  );
+  assert.equal(receivedDetail.filePath, '/path/to/file.md');
+});
+
+test('Phase3: save: IPC filePath に現在のドキュメントパスが含まれる', () => {
+  // Given: 現在のドキュメントパスを設定（onFileContent 受信後に設定されるパス）
+  setupIpcMock();
+  global.window.__bridge__.onFileContent('/docs/readme.md', '# Doc');
+
+  // リスナーをリセットしてから save テスト
+  setupIpcMock();
+
+  // When: save() を呼ぶ
+  global.window.__bridge__.save('# Updated Content');
+
+  // Then: saveFile IPC の data.filePath が現在のドキュメントパスと一致する
+  const saveFile = ipcSent.find(e => e.event === 'saveFile');
+  assert.ok(saveFile !== undefined, 'saveFile IPC イベントが送信されていない');
+  assert.equal(saveFile.data.filePath, '/docs/readme.md',
+    'filePath が現在のドキュメントパスと一致しない');
+});
