@@ -1,0 +1,27 @@
+{
+  "name": "moonscribe-bun",
+  "version": "0.1.0",
+  "description": "MoonScribe Electrobun main process",
+  "type": "module",
+  "scripts": {
+    "start": "bun run main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write '**/*.ts'",
+    "format:check": "prettier --check '**/*.ts'",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "electrobun": "latest"
+  },
+  "notes": {
+    "electrobun-version": "TODO: bun install 後に bun.lockb を確認し package.json の electrobun を固定バージョンに更新する"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  }
+}
