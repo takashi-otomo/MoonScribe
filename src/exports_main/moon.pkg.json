@@ -1,0 +1,13 @@
+{
+  "import": [
+    "moon-scribe/src/ffi",
+    "moonbitlang/core/encoding/utf8"
+  ],
+  "is-main": true,
+  "supported-targets": "native",
+  "link": {
+    "native": {
+      "cc-link-flags": "src/ffi/save_io.c src/ffi/dialog.m -framework AppKit -framework UniformTypeIdentifiers"
+    }
+  }
+}
