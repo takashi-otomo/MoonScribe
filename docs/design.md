@@ -86,7 +86,7 @@ MoonScribe/
 |---|---|
 | `saveFile` | `write_file()` FFI 呼び出し |
 | `openFileDialog` | NSOpenPanel (Bun FFI or Electrobun API) |
-| `parseMarkdown` | `parse_markdown()` FFI 呼び出し |
+| `parseMarkdown` | `parse_markdown()` FFI 呼び出し（ファイル読み込み時・保存時の完全変換に使用。ライブプレビューは速度優先で JS パーサー `preview.js` を使用し、この IPC は呼び出さない） |
 
 | イベント名 (Bun → JS) | 内容 |
 |---|---|
@@ -108,7 +108,7 @@ MoonScribe/
 ```
 1. moon build --target native --shared  → libmoonscribe.dylib 生成
 2. bun build bun/main.ts ...            → Electrobun アプリビルド
-3. dylib をバンドル内 Contents/MacOS/ に配置
+3. dylib をバンドル内 Contents/Frameworks/ に配置し、実行ファイルの rpath を @rpath/../Frameworks に設定
 4. .app バンドル構造を完成させ署名
 ```
 
