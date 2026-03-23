@@ -1,52 +1,113 @@
 /**
- * bridge.ts — MoonBit FFI バインディングスタブ
+ * bridge.ts — MoonBit FFI バインディング
  *
- * Phase 2: スタブ実装。Electrobun IPC ハンドラの責務境界を宣言する。
- * Phase 3 (#57) でフル実装する。
+ * Issue #57: IPC ブリッジの再構築 (Electrobun IPC) [Phase 3]
+ *
+ * libmoonscribe.dylib を bun:ffi で呼び出す薄いラッパー。
+ * ビジネスロジックを持たず、FFI 呼び出しと戻り値のラップのみを担う。
+ *
+ * エクスポート関数:
+ *   onSave(filePath, content)  → { success: boolean }
+ *   onOpenFile(filePath)       → { success: boolean, content: string }
+ *   onParseMarkdown(src)       → { html: string }
+ *   onShowOpenPanel()          → { success: boolean, path: string }
  *
  * IPC イベント (JS → Bun):
- *   - saveFile:       write_file() FFI 呼び出し
- *   - openFileDialog: ファイルダイアログ表示
+ *   - saveFile:       onSave() FFI 呼び出し
+ *   - openFileDialog: onShowOpenPanel() + onOpenFile() FFI 呼び出し
+ *   - parseMarkdown:  onParseMarkdown() FFI 呼び出し
  *
  * IPC イベント (Bun → JS):
  *   - initialContent: 起動時ファイル内容 + ファイルパス
- *   - saveResponse:   保存結果（成功/失敗）
- *   - fileContent:    ダイアログで開いたファイル内容
+ *   - saveResponse:   保存結果（success + message）
+ *   - fileContent:    ダイアログで開いたファイル内容 + パス
  */
+import { dlopen, FFIType } from "bun:ffi";
+import { resolve } from "path";
+
+// dylib パス（プロジェクトルート dist/ に配置）
+const LIB_PATH = resolve(
+  new URL("../dist/libmoonscribe.dylib", import.meta.url).pathname,
+);
+
+const lib = dlopen(LIB_PATH, {
+  moonscribe_init: {
+    args: [],
+    returns: FFIType.void,
+  },
+  moonscribe_parse_md: {
+    args: [FFIType.cstring],
+    returns: FFIType.cstring,
+  },
+  moonscribe_read: {
+    args: [FFIType.cstring],
+    returns: FFIType.cstring,
+  },
+  moonscribe_write: {
+    args: [FFIType.cstring, FFIType.cstring],
+    returns: FFIType.i32,
+  },
+  moonscribe_open_panel: {
+    args: [],
+    returns: FFIType.cstring,
+  },
+});
+
+// MoonBit ランタイム初期化（モジュールロード時に一度だけ実行）
+lib.symbols.moonscribe_init();
+
+const { moonscribe_parse_md, moonscribe_read, moonscribe_write, moonscribe_open_panel } =
+  lib.symbols;
 
 /**
- * ファイル保存ハンドラ（スタブ）
+ * ファイル保存ハンドラ — write_file() FFI 呼び出し
  *
- * @param _filePath - 保存先ファイルパス
- * @param _content  - 保存するコンテンツ
- * @returns void（Phase 3 で保存結果を返す実装に置き換える）
+ * @param filePath - 保存先ファイルパス（空文字は即 false）
+ * @param content  - 保存するコンテンツ
+ * @returns { success: boolean }
+ *
+ * セキュリティ注意: filePath は Bun 側で保持するオープン済みパスと突き合わせ検証すること。
  */
-export function onSave(_filePath: string, _content: string): void {
-  // TODO(Phase 3): libmoonscribe.dylib の write_file() FFI を呼び出す
+export function onSave(filePath: string, content: string): { success: boolean } {
+  if (!filePath) return { success: false };
+  const result = moonscribe_write(filePath, content) as number;
+  return { success: result === 0 };
 }
 
 /**
- * ファイルオープンハンドラ（スタブ）
+ * ファイル読み込みハンドラ — read_file() FFI 呼び出し
  *
- * @param _filePath - 開くファイルパス（空文字の場合はダイアログを表示）
- * @returns void（Phase 3 でファイル内容を IPC で返す実装に置き換える）
- *
- * セキュリティ注意(Phase 3): _filePath はユーザー入力のためホワイトリスト検証必須。
+ * @param filePath - 読み込むファイルパス（空文字は即 false）
+ * @returns { success: boolean, content: string }
+ *          エラー時は content が空文字
  */
-export function onOpenFile(_filePath: string): void {
-  // TODO(Phase 3): libmoonscribe.dylib の read_file() FFI を呼び出す
-  // TODO(Phase 3): resolve(filePath) でパスを正規化し homedir() 範囲内か検証すること
+export function onOpenFile(filePath: string): { success: boolean; content: string } {
+  if (!filePath) return { success: false, content: "" };
+  const content = (moonscribe_read(filePath) as string | null) ?? "";
+  return { success: content.length > 0, content };
 }
 
 /**
- * Markdown パースハンドラ（スタブ）
- *
- * @param _src - パース対象の Markdown 文字列
- * @returns void（Phase 3 で parse_markdown() FFI を呼び出し IPC で返す実装に置き換える）
+ * Markdown パースハンドラ — parse_markdown() FFI 呼び出し
  *
  * 注意: ライブプレビューは速度優先で JS パーサー (preview.js) を使用する。
- * この IPC はファイル読み込み時・保存時の完全変換にのみ使用する。
+ * この関数はファイル読み込み時・保存時の完全変換にのみ使用する。
+ *
+ * @param src - パース対象の Markdown 文字列
+ * @returns { html: string }
  */
-export function onParseMarkdown(_src: string): void {
-  // TODO(Phase 3): libmoonscribe.dylib の parse_markdown() FFI を呼び出す
+export function onParseMarkdown(src: string): { html: string } {
+  const html = (moonscribe_parse_md(src) as string | null) ?? "";
+  return { html };
+}
+
+/**
+ * ファイルダイアログ表示ハンドラ — NSOpenPanel 表示
+ *
+ * @returns { success: boolean, path: string }
+ *          キャンセル時は success: false, path: ""
+ */
+export function onShowOpenPanel(): { success: boolean; path: string } {
+  const path = (moonscribe_open_panel() as string | null) ?? "";
+  return { success: path.length > 0, path };
 }

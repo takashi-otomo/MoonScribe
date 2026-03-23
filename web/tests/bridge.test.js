@@ -113,18 +113,20 @@ test('onSaveResponse(true, ""): saveResponse success イベントが発火する
   assert.equal(result.message, '');
 });
 
-// P1-1: save が window.save（webview_bind で登録された Native 関数）を呼ぶことの確認
-test('save: window.save がコンテンツで呼び出される', () => {
-  // Given
-  let savedContent = null;
-  global.window.save = (content) => { savedContent = content; };
+// Phase 3: save は Electrobun IPC "saveFile" を使う（webview_bind 廃止）
+test('save: Electrobun IPC "saveFile" イベントでコンテンツを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.save('# Hello World');
 
-  // Then
-  assert.equal(savedContent, '# Hello World');
-  delete global.window.save;
+  // Then: IPC saveFile イベントが送信されコンテンツが含まれる
+  const ev = sent.find(s => s.e === 'saveFile');
+  assert.ok(ev !== undefined, 'saveFile IPC が送信されていない');
+  assert.equal(ev.d.content, '# Hello World');
+  delete global.window.__electrobun__;
 });
 
 test('save: window.save が存在しなくてもクラッシュしない', () => {
@@ -173,17 +175,19 @@ test('window.__bridge__.newDocument が定義されている', () => {
   assert.equal(typeof global.window.__bridge__.newDocument, 'function');
 });
 
-test('openFile: window.openFile が存在すれば呼び出される', () => {
-  // Given
-  let called = false;
-  global.window.openFile = () => { called = true; };
+// Phase 3: openFile は Electrobun IPC "openFileDialog" を使う（webview_bind 廃止）
+test('openFile: Electrobun IPC "openFileDialog" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.openFile();
 
-  // Then
-  assert.ok(called);
-  delete global.window.openFile;
+  // Then: openFileDialog IPC イベントが送信される
+  const ev = sent.find(s => s.e === 'openFileDialog');
+  assert.ok(ev !== undefined, 'openFileDialog IPC が送信されていない');
+  delete global.window.__electrobun__;
 });
 
 test('openFile: window.openFile が存在しなくてもクラッシュしない', () => {
@@ -196,17 +200,20 @@ test('openFile: window.openFile が存在しなくてもクラッシュしない
   });
 });
 
-test('saveAs: window.saveAs がコンテンツで呼び出される', () => {
-  // Given
-  let savedContent = null;
-  global.window.saveAs = (content) => { savedContent = content; };
+// Phase 3: saveAs は Electrobun IPC "saveAs" を使う
+test('saveAs: Electrobun IPC "saveAs" イベントでコンテンツを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.saveAs('# Hello World');
 
-  // Then
-  assert.equal(savedContent, '# Hello World');
-  delete global.window.saveAs;
+  // Then: saveAs IPC イベントが送信されコンテンツが含まれる
+  const ev = sent.find(s => s.e === 'saveAs');
+  assert.ok(ev !== undefined, 'saveAs IPC が送信されていない');
+  assert.equal(ev.d.content, '# Hello World');
+  delete global.window.__electrobun__;
 });
 
 test('saveAs: window.saveAs が存在しなくてもクラッシュしない', () => {
@@ -219,17 +226,19 @@ test('saveAs: window.saveAs が存在しなくてもクラッシュしない', (
   });
 });
 
-test('newDocument: window.newDocument が存在すれば呼び出される', () => {
-  // Given
-  let called = false;
-  global.window.newDocument = () => { called = true; };
+// Phase 3: newDocument は Electrobun IPC "newDocument" を使う
+test('newDocument: Electrobun IPC "newDocument" イベントを送信する', () => {
+  // Given: IPC モックを設定
+  const sent = [];
+  global.window.__electrobun__ = { send: (e, d) => sent.push({ e, d }), on: () => {} };
 
   // When
   global.window.__bridge__.newDocument();
 
-  // Then
-  assert.ok(called);
-  delete global.window.newDocument;
+  // Then: newDocument IPC イベントが送信される
+  const ev = sent.find(s => s.e === 'newDocument');
+  assert.ok(ev !== undefined, 'newDocument IPC が送信されていない');
+  delete global.window.__electrobun__;
 });
 
 test('newDocument: window.newDocument が存在しなくてもクラッシュしない', () => {
@@ -389,33 +398,21 @@ test('Phase3: onFileContent が定義されている', () => {
     'window.__bridge__.onFileContent が定義されていない');
 });
 
-test('Phase3: onFileContent: initialContent CustomEvent が発火する', () => {
-  // Given: ファイル内容の受信リスナーを設定
-  let receivedContent = null;
-  global.window.addEventListener('initialContent', (e) => { receivedContent = e.detail; });
+test('Phase3: onFileContent: initialContent CustomEvent が { content, filePath } で発火する', () => {
+  // Given: IPC 仕様 "initialContent = 起動時ファイル内容 + ファイルパス" (design.md 4.2)
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
 
   // When: Bun 側から fileContent IPC が届いたときの処理を呼ぶ
   global.window.__bridge__.onFileContent('/path/to/file.md', '# File Content');
 
-  // Then: initialContent CustomEvent が発火し、ファイル内容が渡される
-  assert.ok(receivedContent !== null, 'initialContent CustomEvent が発火していない');
-  assert.equal(receivedContent, '# File Content');
-});
-
-test('Phase3: onFileContent: CustomEvent detail に filePath が含まれる (DoD 1)', () => {
-  // Given: IPC 仕様 "initialContent = 起動時ファイル内容 + ファイルパス"
-  let receivedDetail = null;
-  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
-
-  // When: ファイルパスとコンテンツで呼ぶ
-  global.window.__bridge__.onFileContent('/path/to/file.md', '# Content');
-
-  // Then: detail に content と filePath の両方が含まれる
+  // Then: initialContent CustomEvent の detail が { content, filePath } オブジェクト
   assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');
   assert.ok(
-    typeof receivedDetail === 'object' && 'filePath' in receivedDetail,
-    'CustomEvent detail に filePath が含まれていない',
+    typeof receivedDetail === 'object',
+    'detail はオブジェクトであること',
   );
+  assert.equal(receivedDetail.content, '# File Content');
   assert.equal(receivedDetail.filePath, '/path/to/file.md');
 });
 

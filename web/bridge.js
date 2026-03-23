@@ -1,10 +1,28 @@
 /**
- * web/bridge.js — Native ↔ JS Bridge
- * Provides the window.__bridge__ namespace called by the native MoonBit layer via eval_js().
+ * web/bridge.js — Electrobun IPC クライアント
+ *
+ * Issue #57: IPC ブリッジの再構築 (Electrobun IPC) [Phase 3]
+ *
+ * IPC 抽象: window.__electrobun__ = { send(event, data), on(event, cb) }
+ *   - 本番: Electrobun が WebView に inject するオブジェクト
+ *   - テスト: { send: mock, on: () => {} } をセットして検証
+ *
+ * window.__bridge__ の公開 API シグネチャは変更しない（リグレッション防止）。
+ * CustomEvent イベント名も変更しない（initialContent / saveResponse 等）。
+ *
+ * initialContent CustomEvent の detail フォーマット（Phase 3 変更）:
+ *   - onFileContent 経由: { content: string, filePath: string }
+ *   - setInitialContent / onNewDocumentResponse: string（後方互換性維持）
  */
 
-// Issue #32 review: eval_js から呼ばれる Native→JS キューヘルパー
-// window.__bridge__ の定義有無を問わず安全に初期コンテンツを渡す。
+// IPC 送信ヘルパー（window.__electrobun__ が注入されていない場合はノーオペレーション）
+function _ipc_send(event, data) {
+  if (window.__electrobun__ && typeof window.__electrobun__.send === 'function') {
+    window.__electrobun__.send(event, data);
+  }
+}
+
+// Issue #32: eval_js から呼ばれる Native→JS キューヘルパー
 window.__native__ = window.__native__ || {};
 window.__native__.setInitialContentOrQueue = function (content) {
   if (window.__bridge__) {
@@ -14,17 +32,17 @@ window.__native__.setInitialContentOrQueue = function (content) {
   }
 };
 
-// Issue #30: Race Condition 対策 — DOMContentLoaded 前に setInitialContent が呼ばれた場合のペンディング変数
+// Issue #30: Race Condition 対策 — DOMContentLoaded 前に setInitialContent が呼ばれた場合
 let _pendingContent = null;
+
+// 現在開いているファイルのパス（保存時の IPC ペイロードに使用）
+let _currentFilePath = '';
 
 window.__bridge__ = {
   /**
-   * Sets the initial content in the editor.
-   * Called by the native MoonBit layer via eval_js() on startup.
-   * Dispatches a CustomEvent('initialContent') so that the editor can
-   * receive it without directly depending on this bridge module.
-   * Issue #30: If called before DOMContentLoaded, defers dispatch until DOM is ready.
-   * @param {string} text - The Markdown file content to display
+   * 初期コンテンツをエディタにセットする（文字列版、後方互換性維持）。
+   * Bun から initialContent IPC を受信した場合は onFileContent を使用する。
+   * @param {string} text - Markdown テキスト
    */
   setInitialContent(text) {
     if (typeof document !== 'undefined' && document.readyState === 'loading') {
@@ -35,21 +53,30 @@ window.__bridge__ = {
   },
 
   /**
-   * Saves the current editor content to the native file system.
-   * Calls the native-bound `window.save(content)` registered via webview_bind.
-   * @param {string} content - The Markdown text to save
+   * Bun → JS: fileContent IPC 受信ハンドラ。
+   * ファイルパスと内容を受け取り、{ content, filePath } として
+   * initialContent CustomEvent を発火する。
+   * @param {string} filePath - ファイルパス
+   * @param {string} content  - ファイル内容
    */
-  save(content) {
-    if (typeof window.save === 'function') {
-      window.save(content);
-    }
+  onFileContent(filePath, content) {
+    _currentFilePath = filePath;
+    window.dispatchEvent(new CustomEvent('initialContent', { detail: { content, filePath } }));
   },
 
   /**
-   * Called by the native layer via eval_js() after a save attempt.
-   * Dispatches a CustomEvent('saveResponse') and shows a toast notification.
-   * @param {boolean} success - Whether the save succeeded
-   * @param {string} message - Error message (empty string on success)
+   * JS → Bun: 現在のエディタ内容をファイルに保存する。
+   * Electrobun IPC "saveFile" イベントを送信する。
+   * @param {string} content - 保存するコンテンツ
+   */
+  save(content) {
+    _ipc_send('saveFile', { filePath: _currentFilePath, content });
+  },
+
+  /**
+   * Bun → JS: 保存完了応答受信ハンドラ。
+   * @param {boolean} success - 成功フラグ
+   * @param {string}  message - エラーメッセージ（成功時は空文字）
    */
   onSaveResponse(success, message) {
     window.dispatchEvent(
@@ -57,47 +84,33 @@ window.__bridge__ = {
     );
   },
 
-  // Issue #41: ファイル操作 GUI — 新規作成・開く・別名で保存
-
   /**
-   * Requests the native layer to open a file via NSOpenPanel.
-   * Calls the native-bound `window.openFile()` registered via webview_bind.
+   * JS → Bun: ファイル選択ダイアログを開く。
+   * Electrobun IPC "openFileDialog" イベントを送信する。
    */
   openFile() {
-    if (typeof window.openFile === 'function') {
-      window.openFile();
-    }
+    _ipc_send('openFileDialog', {});
   },
 
   /**
-   * Requests the native layer to save content to a new path via NSSavePanel.
-   * Calls the native-bound `window.saveAs(content)` registered via webview_bind.
-   * @param {string} content - The Markdown text to save
+   * JS → Bun: 別名で保存ダイアログを開く。
+   * @param {string} content - 保存するコンテンツ
    */
   saveAs(content) {
-    if (typeof window.saveAs === 'function') {
-      window.saveAs(content);
-    }
+    _ipc_send('saveAs', { content });
   },
 
   /**
-   * Requests the native layer to reset the document (new document).
-   * Calls the native-bound `window.newDocument()` registered via webview_bind.
+   * JS → Bun: 新規ドキュメントを作成する。
    */
   newDocument() {
-    if (typeof window.newDocument === 'function') {
-      window.newDocument();
-    }
+    _ipc_send('newDocument', {});
   },
 
   /**
-   * Called by the native layer via eval_js() after an openFile attempt.
-   * Dispatches a CustomEvent('openFileResponse').
-   * @param {boolean} success - Whether the file was opened (false = cancelled or error)
-   * @param {string} path - The opened file path; empty string on cancel, error message on error
-   *
-   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
-   * This file is kept in sync for JS unit testing.
+   * Bun → JS: ファイルを開いた後の応答（後方互換性維持）。
+   * @param {boolean} success
+   * @param {string}  path
    */
   onOpenFileResponse(success, path) {
     window.dispatchEvent(
@@ -106,13 +119,9 @@ window.__bridge__ = {
   },
 
   /**
-   * Called by the native layer via eval_js() after a saveAs attempt.
-   * Dispatches a CustomEvent('saveAsResponse').
-   * @param {boolean} success - Whether the save succeeded (false = cancelled or error)
-   * @param {string} path - The saved file path on success; empty string on cancel; error message on error
-   *
-   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
-   * This file is kept in sync for JS unit testing.
+   * Bun → JS: 別名で保存完了応答（後方互換性維持）。
+   * @param {boolean} success
+   * @param {string}  path
    */
   onSaveAsResponse(success, path) {
     window.dispatchEvent(
@@ -121,12 +130,8 @@ window.__bridge__ = {
   },
 
   /**
-   * Called by the native layer via eval_js() after a newDocument operation.
-   * Dispatches a CustomEvent('initialContent') with empty string to clear the editor,
-   * and resets the document title.
-   *
-   * NOTE: Runtime uses the inline implementation in main.mbt web_html().
-   * This file is kept in sync for JS unit testing.
+   * Bun → JS: 新規ドキュメント作成完了応答。
+   * initialContent に空文字を渡してエディタをクリアする。
    */
   onNewDocumentResponse() {
     window.dispatchEvent(new CustomEvent('initialContent', { detail: '' }));
@@ -137,8 +142,6 @@ window.__bridge__ = {
 };
 
 // Issue #30 + #32: DOMContentLoaded 後にペンディング中の初期コンテンツを処理する
-// #32: window.__bridge__ 未定義前に eval_js が呼ばれた場合（window.__pendingInitContent__）
-// #30: readyState 'loading' 中に setInitialContent が呼ばれた場合（_pendingContent）
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {

@@ -25,9 +25,13 @@ export function initEditor(editorEl, onContentChange) {
   const debouncedChange = debounce(onContentChange, 150);
 
   // Native から送られる初期コンテンツを受信（即時反映）
+  // Phase 3: detail は string または { content, filePath } オブジェクトの場合がある
   window.addEventListener('initialContent', (e) => {
-    editorEl.value = e.detail;
-    onContentChange(e.detail);
+    const text = typeof e.detail === 'object' && e.detail !== null
+      ? e.detail.content
+      : e.detail;
+    editorEl.value = text;
+    onContentChange(text);
   });
 
   // ユーザー入力はデバウンスしてプレビュー更新の頻度を下げる
