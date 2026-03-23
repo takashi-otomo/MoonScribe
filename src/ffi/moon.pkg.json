@@ -1,7 +1,8 @@
 {
   "name": "ffi",
   "import": [
-    "moonbitlang/core/encoding/utf8"
+    "moonbitlang/core/encoding/utf8",
+    "moon-scribe/src/lib"
   ],
   "supported-targets": "native",
   "link": {
