@@ -433,3 +433,100 @@ test('Phase3: save: IPC filePath に現在のドキュメントパスが含ま�
   assert.equal(saveFile.data.filePath, '/docs/readme.md',
     'filePath が現在のドキュメントパスと一致しない');
 });
+
+// ============================================================
+// Phase 3: IPC 受信ハンドラ登録テスト (P0-3 修正)
+//
+// bridge.js は window.__electrobun__.on() で Bun→JS IPC イベントを
+// 受信してブリッジメソッドに接続する必要がある。
+// setupIpcListeners() を呼ぶことでリスナーが登録される。
+// ============================================================
+
+test('Phase3-P0-3: setupIpcListeners が定義されている', () => {
+  // Given / When: bridge.js ロード後
+  // Then
+  assert.equal(typeof global.window.__bridge__.setupIpcListeners, 'function',
+    'window.__bridge__.setupIpcListeners が定義されていない');
+});
+
+test('Phase3-P0-3: setupIpcListeners: initialContent IPC を onFileContent に繋ぐ', () => {
+  // Given: on コールバックをキャプチャするモックを設定
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['initialContent'] === 'function', 'initialContent リスナーが未登録');
+
+  // When: Bun から initialContent IPC が届く ({ text, filePath })
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+  onCallbacks['initialContent']({ filePath: '/docs/readme.md', text: '# Hello' });
+
+  // Then: onFileContent 経由で { content, filePath } CustomEvent が発火する
+  assert.ok(receivedDetail !== null, 'initialContent CustomEvent が発火していない');
+  assert.equal(receivedDetail.content, '# Hello');
+  assert.equal(receivedDetail.filePath, '/docs/readme.md');
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: fileContent IPC を onFileContent に繋ぐ', () => {
+  // Given
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['fileContent'] === 'function', 'fileContent リスナーが未登録');
+
+  // When: ダイアログ選択後に Bun が fileContent IPC を送信
+  let receivedDetail = null;
+  global.window.addEventListener('initialContent', (e) => { receivedDetail = e.detail; });
+  onCallbacks['fileContent']({ filePath: '/path/to/file.md', content: '# Content' });
+
+  // Then
+  assert.equal(receivedDetail?.content, '# Content');
+  assert.equal(receivedDetail?.filePath, '/path/to/file.md');
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: saveResponse IPC を onSaveResponse に繋ぐ', () => {
+  // Given
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+  assert.ok(typeof onCallbacks['saveResponse'] === 'function', 'saveResponse リスナーが未登録');
+
+  // When: 保存成功応答
+  let result = null;
+  global.window.addEventListener('saveResponse', (e) => { result = e.detail; });
+  onCallbacks['saveResponse']({ success: true, message: '' });
+
+  // Then
+  assert.equal(result?.success, true);
+  delete global.window.__electrobun__;
+});
+
+test('Phase3-P0-3: setupIpcListeners: fileContent filePath が空の場合は無視する', () => {
+  // Given: キャンセル応答（filePath が空）
+  const onCallbacks = {};
+  global.window.__electrobun__ = {
+    send: () => {},
+    on: (event, cb) => { onCallbacks[event] = cb; },
+  };
+  global.window.__bridge__.setupIpcListeners();
+
+  // When: filePath が空の fileContent IPC
+  let fired = false;
+  global.window.addEventListener('initialContent', () => { fired = true; });
+  onCallbacks['fileContent']({ filePath: '', content: '' });
+
+  // Then: CustomEvent は発火しない
+  assert.equal(fired, false, 'filePath が空の場合は CustomEvent を発火してはならない');
+  delete global.window.__electrobun__;
+});

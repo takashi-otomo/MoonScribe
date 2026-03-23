@@ -154,3 +154,46 @@ if (typeof document !== 'undefined') {
     }
   });
 }
+
+// P0-3: Bun→JS IPC 受信ハンドラ登録
+// window.__electrobun__.on(event, cb) で Bun からのイベントを受信し、
+// window.__bridge__ の対応メソッドに接続する。
+// テスト時は window.__electrobun__ をモックに差し替えてから呼ぶこと。
+window.__bridge__.setupIpcListeners = function () {
+  if (!window.__electrobun__ || typeof window.__electrobun__.on !== 'function') return;
+
+  // 起動時ファイル内容 (Bun → JS: { text, filePath })
+  window.__electrobun__.on('initialContent', function (data) {
+    window.__bridge__.onFileContent(data && data.filePath ? data.filePath : '', data && data.text != null ? data.text : '');
+  });
+
+  // ダイアログ選択後コンテンツ (Bun → JS: { filePath, content })
+  // filePath が空はキャンセルを表すため無視する
+  window.__electrobun__.on('fileContent', function (data) {
+    if (!data || !data.filePath) return;
+    window.__bridge__.onFileContent(data.filePath, data.content != null ? data.content : '');
+  });
+
+  // 保存応答 (Bun → JS: { success, message })
+  window.__electrobun__.on('saveResponse', function (data) {
+    window.__bridge__.onSaveResponse(data ? data.success : false, data ? (data.message || '') : '');
+  });
+
+  // saveAs 応答 (Bun → JS: { success, path })
+  window.__electrobun__.on('saveAsResponse', function (data) {
+    window.__bridge__.onSaveAsResponse(data ? data.success : false, data ? (data.path || '') : '');
+  });
+
+  // newDocument 応答 (Bun → JS: {})
+  window.__electrobun__.on('newDocumentResponse', function () {
+    window.__bridge__.onNewDocumentResponse();
+  });
+
+  // parseMarkdown 結果 (Bun → JS: { html })
+  window.__electrobun__.on('parseMarkdownResult', function (data) {
+    window.dispatchEvent(new CustomEvent('parseMarkdownResult', { detail: { html: data && data.html != null ? data.html : '' } }));
+  });
+};
+
+// 起動時に自動実行（window.__electrobun__ が既に注入されている場合）
+window.__bridge__.setupIpcListeners();

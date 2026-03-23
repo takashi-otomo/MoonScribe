@@ -13,7 +13,7 @@
  *   bun run bun/main.ts [file.md]
  */
 
-import { onSave, onOpenFile, onParseMarkdown, onShowOpenPanel } from "./bridge";
+import { onSave, onOpenFile, onParseMarkdown, onShowOpenPanel, onShowSavePanel } from "./bridge";
 
 const HTML_PATH = new URL("../web/index.html", import.meta.url).pathname;
 
@@ -63,7 +63,11 @@ async function main(): Promise<void> {
   // JS → Bun: ファイルダイアログ表示 → ファイル読み込み → JS に送信
   Electrobun.events.on("openFileDialog", () => {
     const panel = onShowOpenPanel();
-    if (!panel.success) return;
+    if (!panel.success) {
+      // P1-2: キャンセル時も fileContent を送信（filePath 空 = キャンセル）
+      Electrobun.events.send("fileContent", { filePath: "", content: "" });
+      return;
+    }
 
     // ダイアログで選択したパスをホワイトリストに追加
     allowedFilePaths.add(panel.path);
@@ -72,6 +76,26 @@ async function main(): Promise<void> {
     if (success) {
       Electrobun.events.send("fileContent", { filePath: panel.path, content });
     }
+  });
+
+  // JS → Bun: 別名で保存ダイアログ → ファイル書き込み → JS に応答
+  Electrobun.events.on("saveAs", (data: { content: string }) => {
+    const panel = onShowSavePanel();
+    if (!panel.success) {
+      Electrobun.events.send("saveAsResponse", { success: false, path: "" });
+      return;
+    }
+    allowedFilePaths.add(panel.path);
+    const result = onSave(panel.path, data.content ?? "");
+    Electrobun.events.send("saveAsResponse", {
+      success: result.success,
+      path: result.success ? panel.path : "",
+    });
+  });
+
+  // JS → Bun: 新規ドキュメント作成（ファイル操作なし）
+  Electrobun.events.on("newDocument", () => {
+    Electrobun.events.send("newDocumentResponse", {});
   });
 
   // JS → Bun: Markdown パース（ファイル読み込み時・保存時の完全変換）
