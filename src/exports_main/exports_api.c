@@ -59,6 +59,9 @@ void moonscribe_init(void) {
  * ============================================================ */
 
 static moonbit_bytes_t c_str_to_moonbit_bytes(const char *str) {
+    if (!str) {
+        return moonbit_make_bytes(0, 0);
+    }
     int32_t len = (int32_t)strlen(str);
     moonbit_bytes_t bytes = moonbit_make_bytes(len, 0);
     if (len > 0) {
