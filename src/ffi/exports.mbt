@@ -29,7 +29,10 @@ pub fn moonscribe_parse_markdown(src : Bytes) -> Bytes {
 /// 戻り値: null 終端 UTF-8 ファイル内容の Bytes
 ///         エラー時は null バイトのみ (長さ 1)
 pub fn moonscribe_read_file(path : Bytes) -> Bytes {
-  let path_str = buf_to_string(path).unwrap_or("")
+  let path_str = match buf_to_string(path) {
+    Some(s) => s
+    None => return @utf8.encode("\u0000")
+  }
   match read_file_sync(path_str) {
     Some(content) => @utf8.encode(content + "\u0000")
     None => @utf8.encode("\u0000")

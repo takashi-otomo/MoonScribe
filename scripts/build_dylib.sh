@@ -60,8 +60,9 @@ fi
 # Step 2: 依存 .o/.a ファイルを収集
 # ============================================================
 RUNTIME_O="${BUILD_DIR}/runtime.o"
-MOONBIT_RUN_O="$HOME/.moon/lib/libmoonbitrun.o"
-BACKTRACE_A="$HOME/.moon/lib/libbacktrace.a"
+MOON_HOME_DIR="$(moon env MOON_HOME 2>/dev/null || echo "$HOME/.moon")"
+MOONBIT_RUN_O="${MOON_HOME_DIR}/lib/libmoonbitrun.o"
+BACKTRACE_A="${MOON_HOME_DIR}/lib/libbacktrace.a"
 
 ASYNC_LIBS=(
   "${BUILD_DIR}/.mooncakes/moonbitlang/async/internal/c_buffer/libc_buffer.a"

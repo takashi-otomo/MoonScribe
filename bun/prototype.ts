@@ -3,7 +3,7 @@
  *
  * 前提条件:
  *   1. bun をインストール: https://bun.sh
- *   2. dylib をビルド: moon build --target native src/exports_main
+ *   2. dylib をビルド: bash scripts/build_dylib.sh
  *
  * 実行方法:
  *   bun run bun/prototype.ts
@@ -15,9 +15,9 @@ import { dlopen, FFIType, CString, suffix } from "bun:ffi";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 
-// dylib のパス（デバッグビルド成果物）
+// dylib のパス（build_dylib.sh の出力先）
 const LIB_PATH = resolve(
-  "_build/native/debug/build/src/exports_main/exports_main.exe"
+  "dist/libmoonscribe.dylib"
 );
 
 console.log(`Loading: ${LIB_PATH}\n`);
