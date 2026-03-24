@@ -273,8 +273,9 @@ pub fn parse_markdown(input : String) -> String {
       if line.has_prefix("```") {
         if code_lang == "mermaid" {
           // Mermaid プレースホルダー (Issue #59): app.js の mermaid.run() で SVG に置換
+          // escape_html_attr: " も &quot; にエスケープし data-code="..." 属性破損を防止
           buf.write_string("<div class=\"mermaid\" data-code=\"")
-          buf.write_string(escape_html_content(code_content))
+          buf.write_string(escape_html_attr(code_content))
           buf.write_string("\"></div>")
         } else {
           buf.write_string("<pre><code>")

@@ -399,3 +399,37 @@ test "parse_markdown: 見出しの後に段落が続く場合の複合変換" {
   assert_eq(result.contains("<h1>Title</h1>"), true)
   assert_eq(result.contains("<p>Paragraph text</p>"), true)
 }
+
+// --- Mermaid ダイアグラム (Issue #59) ---
+
+test "parse_markdown: mermaid ブロックを div.mermaid プレースホルダーに変換する" {
+  // Given
+  let input = "```mermaid\ngraph LR\n  A-->B\n```"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("<div"), true)
+  assert_eq(result.contains("class=\"mermaid\""), true)
+  assert_eq(result.contains("data-code="), true)
+  assert_eq(result.contains("<pre>"), false)
+}
+
+test "parse_markdown: mermaid コード内の \" はエスケープされる (escape_html_attr)" {
+  // Given: Mermaid graph ノードラベルに " が含まれる
+  let input = "```mermaid\ngraph TD; A[\"text\"]\n```"
+  // When
+  let result = parse_markdown(input)
+  // Then: data-code 属性内の " が &quot; にエスケープされ属性破損しない
+  assert_eq(result.contains("&quot;"), true)
+  assert_eq(result.contains("class=\"mermaid\""), true)
+}
+
+test "parse_markdown: mermaid コード内の < > & はエスケープされる" {
+  // Given
+  let input = "```mermaid\ngraph TD; A[\"<b>&amp;</b>\"]\n```"
+  // When
+  let result = parse_markdown(input)
+  // Then
+  assert_eq(result.contains("&lt;"), true)
+  assert_eq(result.contains("&amp;"), true)
+}
