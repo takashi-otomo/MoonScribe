@@ -34,6 +34,20 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
 <div id="toast-container"></div>
 <script>
 (function() {
+  // パフォーマンス計測（before/after 比較用）
+  var _perf = { t0: performance.now(), t1: null, t2: null };
+  function _showPerfOverlay() {
+    if (_perf.t1 === null || _perf.t2 === null) return;
+    var div = document.createElement('div');
+    div.id = 'perf-overlay';
+    div.style.cssText = 'position:fixed;top:8px;right:8px;background:rgba(0,0,0,.8);color:#0f0;font:11px/1.6 monospace;padding:6px 10px;border-radius:4px;z-index:99999;pointer-events:none;';
+    div.innerHTML =
+      'IIFE start : 0 ms<br>' +
+      'Text render: ' + (_perf.t1 - _perf.t0).toFixed(1) + ' ms<br>' +
+      'Mermaid done: ' + (_perf.t2 - _perf.t0).toFixed(1) + ' ms';
+    document.body.appendChild(div);
+  }
+
   // Issue #30: Race Condition 対策用ペンディング変数（IIFE スコープ内、グローバル汚染防止）
   var _pendingContent = null;
   // sanitize.js と同期: HTML 特殊文字をエンティティにエスケープ（コードブロック・インラインコード用）
@@ -240,6 +254,11 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
         el.innerHTML = result.svg;
         el.removeAttribute('data-code');
       } catch(err) {
+        // Mermaid がエラー時に document に挿入する残滓要素（爆弾アイコン等）を削除
+        [id, 'd' + id].forEach(function(elId) {
+          var stale = document.getElementById(elId);
+          if (stale) stale.remove();
+        });
         var msg = (err && err.message) || String(err) || 'Mermaid レンダリングエラー';
         var errPre = document.createElement('pre');
         errPre.className = 'mermaid-error';
@@ -248,6 +267,8 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
         else { el.innerHTML = '<pre class="mermaid-error">' + msg + '</pre>'; }
       }
     }));
+    _perf.t2 = performance.now();
+    _showPerfOverlay();
   }
   // editor.js debounce と同期（ES5 互換: this/arguments を保持）
   function debounce(fn, delay) {
@@ -373,6 +394,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     var editor = document.getElementById('editor');
     editor.value = text;
     document.getElementById('preview').innerHTML = renderMarkdown(text);
+    _perf.t1 = performance.now();
     _renderMermaidDiagrams();
   });
   var debouncedPreview = debounce(function() {
