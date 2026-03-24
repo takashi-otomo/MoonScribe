@@ -366,3 +366,111 @@ describe('GFM 拡張記法 (Issue #58)', () => {
     assert.equal(matches ? matches.length : 0, 1, `a タグが複数ある: ${result}`);
   });
 });
+
+// --- Issue #59: Mermaid 記法 ---
+
+describe('Mermaid 記法 (Issue #59)', () => {
+  test('#59: ```mermaid ブロックを <div class="mermaid" data-code="..."> プレースホルダーに変換する', () => {
+    // Given
+    const input = '```mermaid\ngraph LR\n  A-->B\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('class="mermaid"'), `mermaid div がない: ${result}`);
+    assert.ok(!result.includes('<pre>'), `<pre> が残っている: ${result}`);
+    assert.ok(result.includes('data-code='), `data-code 属性がない: ${result}`);
+  });
+
+  test('#59: renderMarkdown() が同期関数のまま（string を返す）', () => {
+    // Given
+    const input = '```mermaid\ngraph LR\n  A-->B\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.equal(typeof result, 'string', 'string でなく Promise が返された');
+  });
+
+  test('#59: 言語指定あり通常コードブロックは <pre><code> にレンダリングされる（リグレッション）', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<pre>'), `<pre> がない: ${result}`);
+    assert.ok(result.includes('<code>'), `<code> がない: ${result}`);
+    assert.ok(!result.includes('class="mermaid"'), `mermaid div になっている: ${result}`);
+  });
+
+  test('#59: 言語指定なしコードブロックは <pre><code> にレンダリングされる（リグレッション）', () => {
+    // Given
+    const input = '```\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<pre>'), `<pre> がない: ${result}`);
+    assert.ok(!result.includes('class="mermaid"'), `mermaid div になっている: ${result}`);
+  });
+
+  test('#59: mermaid ブロックに隣接する通常テキストが正常に変換される', () => {
+    // Given
+    const input = '# Title\n\n```mermaid\ngraph LR\n  A-->B\n```\n\nText after';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<h1>Title</h1>'), `h1 がない: ${result}`);
+    assert.ok(result.includes('class="mermaid"'), `mermaid div がない: ${result}`);
+    assert.ok(result.includes('Text after'), `テキストがない: ${result}`);
+  });
+
+  test('#59: mermaid の data-code 属性にダイアグラムコードが含まれる', () => {
+    // Given
+    const input = '```mermaid\ngraph LR\n  A-->B\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then: data-code 属性にコードが含まれる（HTML エスケープ済み）
+    const match = result.match(/data-code="([^"]*)"/);
+    assert.ok(match, `data-code 属性がない: ${result}`);
+    assert.ok(match[1].includes('graph LR'), `data-code 内にコードがない: ${match[1]}`);
+  });
+
+  test('#59: sequenceDiagram ブロックが mermaid div プレースホルダーに変換される', () => {
+    // Given
+    const input = '```mermaid\nsequenceDiagram\n  Alice->>Bob: Hello\n  Bob-->>Alice: Hi\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('class="mermaid"'), `sequenceDiagram が mermaid div にならない: ${result}`);
+    assert.ok(result.includes('data-code='), `data-code 属性がない: ${result}`);
+  });
+
+  test('#59: 不正な Mermaid コードを含むブロックが前後コンテンツを破壊しない', () => {
+    // Given
+    const input = '# 前\n\n```mermaid\nINVALID SYNTAX\n```\n\n# 後';
+    // When
+    const result = renderMarkdown(input);
+    // Then: 前後の見出しが正常に変換される
+    assert.ok(result.includes('<h1>前</h1>'), `前のコンテンツが破壊された: ${result}`);
+    assert.ok(result.includes('<h1>後</h1>'), `後のコンテンツが破壊された: ${result}`);
+    assert.ok(result.includes('class="mermaid"'), `エラー入力でもプレースホルダーが生成されない: ${result}`);
+  });
+
+  test('#59: 複数の mermaid ブロックが独立してプレースホルダーに変換される', () => {
+    // Given
+    const input = '```mermaid\ngraph LR\n  A-->B\n```\n\n```mermaid\ngraph TD\n  C-->D\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then: 2 つの mermaid div が生成される
+    const count = (result.match(/class="mermaid"/g) || []).length;
+    assert.equal(count, 2, `mermaid div が 2 つ生成されない (${count} 個): ${result}`);
+  });
+
+  test('#59: mermaid コード内の < > & が data-code 属性で HTML エスケープされる', () => {
+    // Given: XSS 観点でのエスケープ確認
+    const input = '```mermaid\ngraph LR\n  A["<label>"]-->B\n```';
+    // When
+    const result = renderMarkdown(input);
+    // Then: < > が属性値内でエスケープされている
+    assert.ok(result.includes('class="mermaid"'), `mermaid div がない: ${result}`);
+    assert.ok(!result.match(/data-code="[^"]*<[^"]*"/), `data-code 内に生の < がある: ${result}`);
+  });
+});
