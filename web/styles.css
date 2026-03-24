@@ -93,6 +93,35 @@ body {
   color: #6ab0f5;
 }
 
+/* Mermaid ダイアグラム (Issue #59) */
+#preview .mermaid {
+  background: #2d2d2d;
+  border-radius: 4px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+}
+
+#preview .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+#preview .mermaid-error {
+  background: #3d2020;
+  border: 1px solid #7a3030;
+  color: #ff8080;
+  padding: 1rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
 /* Toast notifications (Issue #7) */
 #toast-container {
   position: fixed;

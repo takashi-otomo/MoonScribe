@@ -26,6 +26,8 @@ const _ALLOWED_TAGS = new Set([
   // GFM 拡張 (Issue #58)
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'del', 'sup', 'hr', 'section',
+  // Mermaid プレースホルダー (Issue #59) — data-code 属性は escapeHtml 済み・on* 属性は除去済み
+  'div',
 ]);
 const _SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 

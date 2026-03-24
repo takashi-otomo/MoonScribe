@@ -105,34 +105,48 @@ fn heading_tag(level : Int, content : String) -> String {
   "<" + tag + ">" + parse_inline(content) + "</" + tag + ">"
 }
 
-///| Flush accumulated paragraph into <p>.
-fn flush_para(html : String, para : String) -> String {
-  if para == "" { html } else { html + "<p>" + parse_inline(para) + "</p>" }
-}
-
-///| Close open <ul> if inside one.
-fn flush_list(html : String, in_list : Bool) -> String {
-  if in_list { html + "</ul>" } else { html }
-}
-
-///| Flush accumulated blockquote content into <blockquote>.
-fn flush_blockquote(html : String, bq : String) -> String {
-  if bq == "" {
-    html
-  } else {
-    html + "<blockquote>" + parse_inline(bq) + "</blockquote>"
+///| Flush pending paragraph into buf. Returns "".
+fn buf_flush_para(buf : StringBuilder, para : String) -> String {
+  if para != "" {
+    buf.write_string("<p>")
+    buf.write_string(parse_inline(para))
+    buf.write_string("</p>")
   }
+  ""
 }
 
-///| Flush all pending block-level state (paragraph, list, blockquote).
-fn flush_all(
-  html : String,
+///| Flush open list into buf. Returns false.
+fn buf_flush_list(buf : StringBuilder, in_list : Bool) -> Bool {
+  if in_list {
+    buf.write_string("</ul>")
+  }
+  false
+}
+
+///| Flush pending blockquote into buf. Returns "".
+fn buf_flush_bq(buf : StringBuilder, bq : String) -> String {
+  if bq != "" {
+    buf.write_string("<blockquote>")
+    buf.write_string(parse_inline(bq))
+    buf.write_string("</blockquote>")
+  }
+  ""
+}
+
+///| Flush all pending block-level state (paragraph, list, blockquote) into buf.
+fn buf_flush_all(
+  buf : StringBuilder,
   para : String,
   in_list : Bool,
   bq : String
-) -> String {
-  flush_blockquote(flush_list(flush_para(html, para), in_list), bq)
+) -> (String, Bool, String) {
+  (
+    buf_flush_para(buf, para),
+    buf_flush_list(buf, in_list),
+    buf_flush_bq(buf, bq),
+  )
 }
+
 
 // ============================================================
 // Inline element parser
@@ -284,9 +298,10 @@ pub fn parse_markdown(input : String) -> String {
     return ""
   }
   let lines = split_lines(input)
-  let mut html = ""
+  let buf = StringBuilder::new()
   let mut in_code_block = false
   let mut code_content = ""
+  let mut code_lang = ""
   let mut current_para = ""
   let mut in_list = false
   let mut bq_content = ""
@@ -298,9 +313,19 @@ pub fn parse_markdown(input : String) -> String {
     // ----------------------------------------------------------------
     if in_code_block {
       if line.has_prefix("```") {
-        html =
-          html + "<pre><code>" + escape_html_content(code_content) + "</code></pre>"
+        if code_lang == "mermaid" {
+          // Mermaid プレースホルダー (Issue #59): app.js の mermaid.run() で SVG に置換
+          // escape_html_attr: " も &quot; にエスケープし data-code="..." 属性破損を防止
+          buf.write_string("<div class=\"mermaid\" data-code=\"")
+          buf.write_string(escape_html_attr(code_content))
+          buf.write_string("\"></div>")
+        } else {
+          buf.write_string("<pre><code>")
+          buf.write_string(escape_html_content(code_content))
+          buf.write_string("</code></pre>")
+        }
         code_content = ""
+        code_lang = ""
         in_code_block = false
       } else {
         code_content =
@@ -310,20 +335,19 @@ pub fn parse_markdown(input : String) -> String {
     // Fenced code block start
     // ----------------------------------------------------------------
     } else if line.has_prefix("```") {
-      html = flush_all(html, current_para, in_list, bq_content)
-      current_para = ""
-      in_list = false
-      bq_content = ""
+      let (p1, l1, b1) = buf_flush_all(buf, current_para, in_list, bq_content)
+      current_para = p1
+      in_list = l1
+      bq_content = b1
       in_code_block = true
       code_content = ""
+      code_lang = line[3:].trim_end().to_string()
     // ----------------------------------------------------------------
     // Blockquote: > text
     // ----------------------------------------------------------------
     } else if line.has_prefix("> ") {
-      html = flush_para(html, current_para)
-      current_para = ""
-      html = flush_list(html, in_list)
-      in_list = false
+      current_para = buf_flush_para(buf, current_para)
+      in_list = buf_flush_list(buf, in_list)
       let bq_text = line[2:].to_string()
       bq_content =
         if bq_content == "" { bq_text } else { bq_content + " " + bq_text }
@@ -331,74 +355,64 @@ pub fn parse_markdown(input : String) -> String {
     // Task list: - [ ] / - [x] / - [X]  (checked before plain list)
     // ----------------------------------------------------------------
     } else if line.has_prefix("- [ ] ") || line.has_prefix("* [ ] ") {
-      html = flush_para(html, current_para)
-      current_para = ""
-      html = flush_blockquote(html, bq_content)
-      bq_content = ""
+      current_para = buf_flush_para(buf, current_para)
+      bq_content = buf_flush_bq(buf, bq_content)
       if not(in_list) {
-        html = html + "<ul>"
+        buf.write_string("<ul>")
         in_list = true
       }
-      html =
-        html +
-        "<li><input type=\"checkbox\" disabled> " +
-        parse_inline(line[6:].to_string()) +
-        "</li>"
+      buf.write_string("<li><input type=\"checkbox\" disabled> ")
+      buf.write_string(parse_inline(line[6:].to_string()))
+      buf.write_string("</li>")
     } else if line.has_prefix("- [x] ") ||
       line.has_prefix("- [X] ") ||
       line.has_prefix("* [x] ") ||
       line.has_prefix("* [X] ") {
-      html = flush_para(html, current_para)
-      current_para = ""
-      html = flush_blockquote(html, bq_content)
-      bq_content = ""
+      current_para = buf_flush_para(buf, current_para)
+      bq_content = buf_flush_bq(buf, bq_content)
       if not(in_list) {
-        html = html + "<ul>"
+        buf.write_string("<ul>")
         in_list = true
       }
-      html =
-        html +
-        "<li><input type=\"checkbox\" checked disabled> " +
-        parse_inline(line[6:].to_string()) +
-        "</li>"
+      buf.write_string("<li><input type=\"checkbox\" checked disabled> ")
+      buf.write_string(parse_inline(line[6:].to_string()))
+      buf.write_string("</li>")
     // ----------------------------------------------------------------
     // Unordered list: - item / * item
     // ----------------------------------------------------------------
     } else if line.has_prefix("- ") || line.has_prefix("* ") {
-      html = flush_para(html, current_para)
-      current_para = ""
-      html = flush_blockquote(html, bq_content)
-      bq_content = ""
+      current_para = buf_flush_para(buf, current_para)
+      bq_content = buf_flush_bq(buf, bq_content)
       if not(in_list) {
-        html = html + "<ul>"
+        buf.write_string("<ul>")
         in_list = true
       }
-      html = html + "<li>" + parse_inline(line[2:].to_string()) + "</li>"
+      buf.write_string("<li>")
+      buf.write_string(parse_inline(line[2:].to_string()))
+      buf.write_string("</li>")
     // ----------------------------------------------------------------
     // Headings H1–H6 (DRY via heading_of + heading_tag)
     // ----------------------------------------------------------------
     } else {
       match heading_of(line) {
         Some((level, content)) => {
-          html = flush_all(html, current_para, in_list, bq_content)
-          current_para = ""
-          in_list = false
-          bq_content = ""
-          html = html + heading_tag(level, content)
+          let (p, l, b) = buf_flush_all(buf, current_para, in_list, bq_content)
+          current_para = p
+          in_list = l
+          bq_content = b
+          buf.write_string(heading_tag(level, content))
         }
-        None =>
+        None => {
           if line == "" {
             // Blank line: flush all pending state
-            html = flush_all(html, current_para, in_list, bq_content)
-            current_para = ""
-            in_list = false
-            bq_content = ""
+            let (p, l, b) = buf_flush_all(buf, current_para, in_list, bq_content)
+            current_para = p
+            in_list = l
+            bq_content = b
           } else {
             // Paragraph text
-            html = flush_list(html, in_list)
-            in_list = false
-            html = flush_blockquote(html, bq_content)
-            bq_content = ""
+            in_list = buf_flush_list(buf, in_list)
+            bq_content = buf_flush_bq(buf, bq_content)
             current_para =
               if current_para == "" {
                 line
@@ -406,10 +420,12 @@ pub fn parse_markdown(input : String) -> String {
                 current_para + " " + line
               }
           }
+        }
       }
     }
     i = i + 1
   }
   // Flush remaining state
-  flush_all(html, current_para, in_list, bq_content)
+  ignore(buf_flush_all(buf, current_para, in_list, bq_content))
+  buf.to_string()
 }
