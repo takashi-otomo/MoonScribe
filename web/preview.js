@@ -27,7 +27,7 @@ export function renderMarkdown(text) {
   const placeholders = [];
 
   let html = preprocessed
-    .replace(/```([a-z0-9]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    .replace(/```(\S*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = placeholders.length;
       if (lang === 'mermaid') {
         // Mermaid ブロック: プレースホルダー div を生成（sanitize 通過後に mermaid.run() で SVG に置換）

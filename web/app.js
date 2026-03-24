@@ -6,6 +6,9 @@ const editorEl = document.getElementById('editor');
 const previewEl = document.getElementById('preview');
 const toastContainer = document.getElementById('toast-container');
 
+// Mermaid ダイアグラム ID 用モジュールスコープカウンター（Date.now() より一意性が高い）
+let _mermaidIdCounter = 0;
+
 // Mermaid 初期化（IIFE build — vendor/mermaid.min.js で globalThis.mermaid として提供）
 // Issue #62 (ダークモード) 対応時に getCurrentMermaidTheme() を動的に更新する
 function getCurrentMermaidTheme() {
@@ -30,11 +33,10 @@ async function _renderMermaidDiagrams(previewEl) {
   const mermaidEls = previewEl.querySelectorAll('.mermaid[data-code]');
   if (mermaidEls.length === 0) return;
 
-  let i = 0;
   for (const el of mermaidEls) {
     const code = el.getAttribute('data-code');
     try {
-      const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${Date.now()}-${i++}`, code);
+      const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${_mermaidIdCounter++}`, code);
       el.innerHTML = svg;
       el.removeAttribute('data-code');
     } catch (err) {

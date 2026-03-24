@@ -218,7 +218,7 @@ pub fn web_html() -> String {
     "    // Step 1: コードブロック・インラインコードをプレースホルダーに退避（他の変換から保護）",
     "    var placeholders = [];",
     "    var html = preprocessed",
-    "      .replace(/```([a-z0-9]*)\\n?([\\s\\S]*?)```/g, function(_, lang, code) {",
+    "      .replace(/```(\\S*)\\n?([\\s\\S]*?)```/g, function(_, lang, code) {",
     "        var idx = placeholders.length;",
     "        if (lang === 'mermaid') {",
     "          // Mermaid ブロック: プレースホルダー div (Issue #59)",
