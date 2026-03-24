@@ -363,7 +363,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     // Issue #78: defer スクリプトは DOMContentLoaded 前に完了しているため、
     // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）
     if (globalThis.mermaid) {
-      globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'antiscript' });
+      globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
     }
     // IIFE で未処理だったペンディングコンテンツのフォールバック処理
     if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
