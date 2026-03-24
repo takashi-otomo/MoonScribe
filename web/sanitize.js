@@ -23,6 +23,9 @@ const _ALLOWED_TAGS = new Set([
   'p', 'strong', 'em', 'code', 'pre',
   'a', 'br', 'ul', 'ol', 'li', 'blockquote',
   'img', 'input',
+  // GFM 拡張 (Issue #58)
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'del', 'sup', 'hr', 'section',
 ]);
 const _SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
