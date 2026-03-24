@@ -352,13 +352,37 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
       showToast('新規ドキュメント', 'success');
     }
   };
-  // Issue #30 + #32: DOM 準備完了後にペンディング中の初期コンテンツを処理する
+  // パフォーマンス最適化: defer スクリプト完了を待たずに IIFE 時点でテキストを即時表示する。
+  // init_js (AtDocumentStart WKUserScript) により __pendingInitContent__ は IIFE 実行前に設定済み。
+  // IIFE はインライン <script> のため HTML パース完了直後に実行され、
+  // mermaid.min.js (defer) のロードを待たない。
+  var _pendingMermaid = false;
+  (function() {
+    var text = null;
+    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
+      text = window.__pendingInitContent__;
+      window.__pendingInitContent__ = null;
+    } else if (_pendingContent != null) {
+      text = _pendingContent;
+      _pendingContent = null;
+    }
+    if (text !== null) {
+      document.getElementById('editor').value = text;
+      document.getElementById('preview').innerHTML = renderMarkdown(text);
+      _perf.t1 = performance.now();
+      // mermaid ブロックが存在すれば DOMContentLoaded 後（mermaid ロード済み）に描画
+      _pendingMermaid = document.getElementById('preview').querySelectorAll('.mermaid[data-code]').length > 0;
+    }
+  })();
+
+  // Issue #30 + #32: DOMContentLoaded で mermaid 初期化 + 残りのペンディング処理
   document.addEventListener('DOMContentLoaded', function() {
     // Issue #78: defer スクリプトは DOMContentLoaded 前に完了しているため、
     // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）
     if (globalThis.mermaid) {
       globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'antiscript' });
     }
+    // IIFE で未処理だったペンディングコンテンツのフォールバック処理
     if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
       window.__bridge__.setInitialContent(window.__pendingInitContent__);
       window.__pendingInitContent__ = null;
@@ -366,6 +390,11 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     if (_pendingContent != null) {
       window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));
       _pendingContent = null;
+    }
+    // IIFE でテキスト表示済みの mermaid ブロックを描画
+    if (_pendingMermaid) {
+      _pendingMermaid = false;
+      _renderMermaidDiagrams();
     }
   });
   // editor.js と同期: キーボードショートカット (Issue #7: Cmd+S / Issue #41: Cmd+O, Cmd+N, Cmd+Shift+S)
@@ -395,7 +424,12 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     editor.value = text;
     document.getElementById('preview').innerHTML = renderMarkdown(text);
     _perf.t1 = performance.now();
-    _renderMermaidDiagrams();
+    // mermaid がロード済みなら即時描画、未ロードなら DOMContentLoaded に委譲
+    if (globalThis.mermaid) {
+      _renderMermaidDiagrams();
+    } else {
+      _pendingMermaid = document.getElementById('preview').querySelectorAll('.mermaid[data-code]').length > 0;
+    }
   });
   var debouncedPreview = debounce(function() {
     document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value);
