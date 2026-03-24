@@ -1,6 +1,8 @@
 import './bridge.js';
 import { initEditor } from './editor.js';
 import { updatePreview } from './preview.js';
+// highlight.js を ES module として直接 import（グローバル変数依存を排除）
+import hljs from './vendor/highlight.min.js';
 
 const editorEl = document.getElementById('editor');
 const previewEl = document.getElementById('preview');
@@ -23,11 +25,9 @@ if (globalThis.mermaid) {
   });
 }
 
-// highlight.js 初期化（IIFE build — vendor/highlight.min.js で globalThis.hljs として提供）
+// highlight.js 初期化（ES module import — グローバル変数非依存）
 // Issue #62 (ダークモード) 対応時にテーマ CSS を動的切り替えする
-if (globalThis.hljs) {
-  globalThis.hljs.configure({ ignoreUnescapedHTML: true });
-}
+hljs.configure({ ignoreUnescapedHTML: true });
 
 /**
  * mermaid div プレースホルダーを SVG ダイアグラムに置換する（非同期後処理）。
@@ -58,7 +58,7 @@ async function _renderMermaidDiagrams(previewEl) {
 }
 
 initEditor(editorEl, (text) => {
-  updatePreview(previewEl, text, { highlighter: globalThis.hljs || null });
+  updatePreview(previewEl, text, { highlighter: hljs });
   _renderMermaidDiagrams(previewEl);
 });
 
