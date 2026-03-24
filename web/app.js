@@ -13,7 +13,11 @@ function getCurrentMermaidTheme() {
 }
 
 if (globalThis.mermaid) {
-  globalThis.mermaid.initialize({ startOnLoad: false, theme: getCurrentMermaidTheme() });
+  globalThis.mermaid.initialize({
+    startOnLoad: false,
+    theme: getCurrentMermaidTheme(),
+    securityLevel: 'strict', // SVG 内スクリプト埋め込みを防止
+  });
 }
 
 /**

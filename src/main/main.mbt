@@ -164,7 +164,7 @@ pub fn web_html() -> String {
     "  function sanitizeHtml(html) {",
     "    if (!html) return '';",
     "    if (typeof DOMParser !== 'undefined') {",
-    "      var ALLOWED = {h1:1,h2:1,h3:1,h4:1,h5:1,h6:1,p:1,strong:1,em:1,code:1,pre:1,a:1,br:1,ul:1,ol:1,li:1,blockquote:1,img:1,input:1,table:1,thead:1,tbody:1,tr:1,th:1,td:1,del:1,sup:1,hr:1,section:1};",
+    "      var ALLOWED = {h1:1,h2:1,h3:1,h4:1,h5:1,h6:1,p:1,strong:1,em:1,code:1,pre:1,a:1,br:1,ul:1,ol:1,li:1,blockquote:1,img:1,input:1,table:1,thead:1,tbody:1,tr:1,th:1,td:1,del:1,sup:1,hr:1,section:1,div:1}; // div: Mermaid プレースホルダー (Issue #59)",
     "      var SAFE = {'http:':1,'https:':1,'mailto:':1};",
     "      var parser = new DOMParser();",
     "      var doc = parser.parseFromString(html, 'text/html');",
