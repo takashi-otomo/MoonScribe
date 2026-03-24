@@ -27,9 +27,14 @@ export function renderMarkdown(text) {
   const placeholders = [];
 
   let html = preprocessed
-    .replace(/```([\s\S]*?)```/g, (_, code) => {
+    .replace(/```([a-z0-9]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = placeholders.length;
-      placeholders.push(`<pre><code>${escapeHtml(code.replace(/^\n/, ''))}</code></pre>`);
+      if (lang === 'mermaid') {
+        // Mermaid ブロック: プレースホルダー div を生成（sanitize 通過後に mermaid.run() で SVG に置換）
+        placeholders.push(`<div class="mermaid" data-code="${escapeHtml(code.trim())}"></div>`);
+      } else {
+        placeholders.push(`<pre><code>${escapeHtml(code.replace(/^\n/, ''))}</code></pre>`);
+      }
       return `\x00CODE_BLOCK_${idx}\x00`;
     })
     .replace(/`([^`]+)`/g, (_, code) => {
@@ -144,6 +149,7 @@ export function renderMarkdown(text) {
 
   // プレースホルダーを包む <p> タグを除去
   html = html.replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g, '$1');
+  html = html.replace(/<p>(<div class="mermaid"[^>]*><\/div>)<\/p>/g, '$1');
 
   // 脚注セクションを末尾に追加（sanitize 前）
   if (fnOrder.length > 0) {
