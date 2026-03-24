@@ -157,6 +157,7 @@ pub fn web_html() -> String {
     ".toast { background: #4caf50; color: #fff; padding: 10px 16px; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4); font-family: -apple-system, sans-serif; font-size: 13px; opacity: 0; animation: toast-in .2s ease forwards; pointer-events: auto; }",
     ".toast.toast-error { background: #e53935; }",
     "@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }",
+    ".mermaid-error { color: #f48771; background: #2d2d2d; padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }",
     "</style>",
     "</head>",
     "<body>",
@@ -344,6 +345,52 @@ pub fn web_html() -> String {
     "    // Issue #30: sanitizeHtml 例外フォールバック",
     "    try { return sanitizeHtml(html); } catch(e) { return escapeHtml(html); }",
     "  }",
+    "  // Issue #78: Mermaid ダイアグラムレンダリング（app.js の _renderMermaidDiagrams と同期）",
+    "  // init_js で注入された mermaid.min.js が AtDocumentStart で実行されるため、",
+    "  // DOMContentLoaded 時点で globalThis.mermaid が利用可能になる。",
+    "  var _mermaidIdCounter = 0;",
+    "  async function _renderMermaidDiagrams() {",
+    "    var preview = document.getElementById('preview');",
+    "    var els = Array.prototype.slice.call(preview.querySelectorAll('.mermaid[data-code]'));",
+    "    if (els.length === 0) return;",
+    "    // mermaid が DOMContentLoaded ハンドラで初期化中の場合は最大2秒待機する。",
+    "    // WKUserScript の DOMContentLoaded がインライン IIFE より先に登録されるため",
+    "    // 通常は即座に利用可能。タイムアウトはフォールバック用。",
+    "    if (!globalThis.mermaid) {",
+    "      await new Promise(function(resolve) {",
+    "        if (globalThis.mermaid) { resolve(); return; }",
+    "        window.addEventListener('mermaidReady', resolve, {once: true});",
+    "        setTimeout(resolve, 2000);",
+    "      });",
+    "    }",
+    "    // 2秒待っても未ロード → コードブロックにフォールバック",
+    "    if (!globalThis.mermaid) {",
+    "      els.forEach(function(el) {",
+    "        var pre = document.createElement('pre');",
+    "        var code_el = document.createElement('code');",
+    "        code_el.textContent = el.getAttribute('data-code') || '';",
+    "        pre.appendChild(code_el);",
+    "        el.parentNode && el.parentNode.replaceChild(pre, el);",
+    "      });",
+    "      return;",
+    "    }",
+    "    await Promise.all(els.map(async function(el) {",
+    "      var code = el.getAttribute('data-code') || '';",
+    "      var id = 'mermaid-diagram-' + (_mermaidIdCounter++);",
+    "      try {",
+    "        var result = await globalThis.mermaid.render(id, code);",
+    "        el.innerHTML = result.svg;",
+    "        el.removeAttribute('data-code');",
+    "      } catch(err) {",
+    "        var msg = (err && err.message) || String(err) || 'Mermaid レンダリングエラー';",
+    "        var errPre = document.createElement('pre');",
+    "        errPre.className = 'mermaid-error';",
+    "        errPre.textContent = msg;",
+    "        if (el.parentNode) { el.parentNode.replaceChild(errPre, el); }",
+    "        else { el.innerHTML = '<pre class=\"mermaid-error\">' + msg + '</pre>'; }",
+    "      }",
+    "    }));",
+    "  }",
     "  // editor.js debounce と同期（ES5 互換: this/arguments を保持）",
     "  function debounce(fn, delay) {",
     "    var timer;",
@@ -445,6 +492,8 @@ pub fn web_html() -> String {
     "      window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));",
     "      _pendingContent = null;",
     "    }",
+    "    // Issue #78: Native に mermaid.js の eval_js 注入を要求する",
+    "    if (typeof window.requestMermaid === 'function') { window.requestMermaid(); }",
     "  });",
     "  // editor.js と同期: キーボードショートカット (Issue #7: Cmd+S / Issue #41: Cmd+O, Cmd+N, Cmd+Shift+S)",
     "  document.addEventListener('keydown', function(e) {",
@@ -476,9 +525,11 @@ pub fn web_html() -> String {
     "    var editor = document.getElementById('editor');",
     "    editor.value = text;",
     "    document.getElementById('preview').innerHTML = renderMarkdown(text);",
+    "    _renderMermaidDiagrams();",
     "  });",
     "  var debouncedPreview = debounce(function() {",
     "    document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value);",
+    "    _renderMermaidDiagrams();",
     "  }, 150);",
     "  document.getElementById('editor').addEventListener('input', debouncedPreview);",
     "})();",
@@ -502,15 +553,16 @@ fn main {
   // ※旧実装では async @lib.read_file のハングにより init_js が呼ばれなかったが、
   //   read_file_sync（同期C FFI）に切り替えたため問題なし。
   @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
-  // Issue #78: vendor/mermaid.min.js を読み込むため、web/index.html へ直接ナビゲートする。
-  // loadFileURL:allowingReadAccessToURL: により web/ ディレクトリ配下のリソースにアクセス可能。
-  // exe パスから "/_build/" の前部分をプロジェクトルートとして導出する。
-  // パターンが見つからない場合はインライン HTML にフォールバックする。
+  // Issue #78: native.html を loadFileURL で読み込む。
+  // <script defer src="vendor/mermaid.min.js"> により mermaid.js をディスクから直接ロードし、
+  // eval_js / init_js の IPC サイズ制限を回避する。
   let exe = if args.length() > 0 { args[0] } else { "" }
   match get_web_dir_from_exe(exe) {
     Some(web_dir) =>
-      @ffi.load_file_url(w, web_dir + "/index.html", web_dir)
-    None => @ffi.set_html(w, web_html())
+      @ffi.load_file_url(w, web_dir + "/native.html", web_dir)
+    None =>
+      // web ディレクトリが特定できない場合はインライン HTML にフォールバック
+      @ffi.set_html(w, web_html())
   }
   // save コールバック（Cmd+S 上書き保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
