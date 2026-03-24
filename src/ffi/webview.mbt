@@ -134,3 +134,27 @@ pub fn run(w : WebView) -> Unit {
   let WebView(ptr) = w
   ffi_webview_run(ptr)
 }
+
+// ============================================================
+// ローカルファイル読み込み (webview_file.m — Issue #78)
+// ============================================================
+
+#borrow(file_path, access_dir)
+extern "C" fn ffi_load_file_url(
+  w : Int64,
+  file_path : Bytes,
+  access_dir : Bytes
+) -> Unit = "moonscribe_load_file_url"
+
+///| WKWebView でローカルファイルを読み込む（loadFileURL:allowingReadAccessToURL:）。
+///  file_path: 開く HTML ファイルの絶対パス
+///  access_dir: アクセスを許可するディレクトリの絶対パス（web/ ディレクトリを指定）
+///  webview_set_html と異なり baseURL が設定されるため、相対パスのリソースが解決できる。
+pub fn load_file_url(
+  w : WebView,
+  file_path : String,
+  access_dir : String
+) -> Unit {
+  let WebView(ptr) = w
+  ffi_load_file_url(ptr, @utf8.encode(file_path), @utf8.encode(access_dir))
+}

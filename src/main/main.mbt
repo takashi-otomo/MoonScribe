@@ -15,6 +15,22 @@
 /// ローカル変数を使うと生存期間の問題が生じるため Ref で保持する（Issue #7 P0-1 設計）
 let g_file_path : Ref[String?] = { val: None }
 
+///| Derive the web/ directory path from the executable path (Issue #78).
+///  exe contains "/_build/" → take the prefix as the project root.
+///  Returns None if the pattern is not found (relative path or unknown layout).
+///
+///  Example:
+///    /Users/alice/MoonScribe/_build/native/debug/build/src/main/main.exe
+///    → Some("/Users/alice/MoonScribe/web")
+pub fn get_web_dir_from_exe(exe : String) -> String? {
+  let parts = exe.split("/_build/").map(fn(sv) { sv.to_string() }).collect()
+  if parts.length() >= 2 && parts[0] != "" {
+    Some(parts[0] + "/web")
+  } else {
+    None
+  }
+}
+
 ///| Extract file path from CLI args.
 ///  args[0] is the program name (skipped); args[1] is the file path.
 ///  Returns None if no file path is provided or if the path is empty.
@@ -486,7 +502,16 @@ fn main {
   // ※旧実装では async @lib.read_file のハングにより init_js が呼ばれなかったが、
   //   read_file_sync（同期C FFI）に切り替えたため問題なし。
   @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
-  @ffi.set_html(w, web_html())
+  // Issue #78: vendor/mermaid.min.js を読み込むため、web/index.html へ直接ナビゲートする。
+  // loadFileURL:allowingReadAccessToURL: により web/ ディレクトリ配下のリソースにアクセス可能。
+  // exe パスから "/_build/" の前部分をプロジェクトルートとして導出する。
+  // パターンが見つからない場合はインライン HTML にフォールバックする。
+  let exe = if args.length() > 0 { args[0] } else { "" }
+  match get_web_dir_from_exe(exe) {
+    Some(web_dir) =>
+      @ffi.load_file_url(w, web_dir + "/index.html", web_dir)
+    None => @ffi.set_html(w, web_html())
+  }
   // save コールバック（Cmd+S 上書き保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
     match g_file_path.val {
