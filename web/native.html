@@ -34,20 +34,6 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
 <div id="toast-container"></div>
 <script>
 (function() {
-  // パフォーマンス計測（before/after 比較用）
-  var _perf = { t0: performance.now(), t1: null, t2: null };
-  function _showPerfOverlay() {
-    if (_perf.t1 === null || _perf.t2 === null) return;
-    var div = document.createElement('div');
-    div.id = 'perf-overlay';
-    div.style.cssText = 'position:fixed;top:8px;right:8px;background:rgba(0,0,0,.8);color:#0f0;font:11px/1.6 monospace;padding:6px 10px;border-radius:4px;z-index:99999;pointer-events:none;';
-    div.innerHTML =
-      'IIFE start : 0 ms<br>' +
-      'Text render: ' + (_perf.t1 - _perf.t0).toFixed(1) + ' ms<br>' +
-      'Mermaid done: ' + (_perf.t2 - _perf.t0).toFixed(1) + ' ms';
-    document.body.appendChild(div);
-  }
-
   // Issue #30: Race Condition 対策用ペンディング変数（IIFE スコープ内、グローバル汚染防止）
   var _pendingContent = null;
   // sanitize.js と同期: HTML 特殊文字をエンティティにエスケープ（コードブロック・インラインコード用）
@@ -267,8 +253,6 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
         else { el.innerHTML = '<pre class="mermaid-error">' + msg + '</pre>'; }
       }
     }));
-    _perf.t2 = performance.now();
-    _showPerfOverlay();
   }
   // editor.js debounce と同期（ES5 互換: this/arguments を保持）
   function debounce(fn, delay) {
@@ -369,7 +353,6 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     if (text !== null) {
       document.getElementById('editor').value = text;
       document.getElementById('preview').innerHTML = renderMarkdown(text);
-      _perf.t1 = performance.now();
       // mermaid ブロックが存在すれば DOMContentLoaded 後（mermaid ロード済み）に描画
       _pendingMermaid = document.getElementById('preview').querySelectorAll('.mermaid[data-code]').length > 0;
     }
@@ -423,7 +406,6 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     var editor = document.getElementById('editor');
     editor.value = text;
     document.getElementById('preview').innerHTML = renderMarkdown(text);
-    _perf.t1 = performance.now();
     // mermaid がロード済みなら即時描画、未ロードなら DOMContentLoaded に委譲
     if (globalThis.mermaid) {
       _renderMermaidDiagrams();
