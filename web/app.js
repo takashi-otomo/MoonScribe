@@ -33,19 +33,22 @@ async function _renderMermaidDiagrams(previewEl) {
   const mermaidEls = previewEl.querySelectorAll('.mermaid[data-code]');
   if (mermaidEls.length === 0) return;
 
-  for (const el of mermaidEls) {
-    const code = el.getAttribute('data-code');
-    try {
-      const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${_mermaidIdCounter++}`, code);
-      el.innerHTML = svg;
-      el.removeAttribute('data-code');
-    } catch (err) {
-      const errPre = document.createElement('pre');
-      errPre.className = 'mermaid-error';
-      errPre.textContent = err.message || 'Mermaid レンダリングエラー';
-      el.replaceWith(errPre);
-    }
-  }
+  // 複数ダイアグラムを並列レンダリング（各要素で独立したエラーハンドリング）
+  await Promise.all(
+    Array.from(mermaidEls).map(async (el) => {
+      const code = el.getAttribute('data-code');
+      try {
+        const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${_mermaidIdCounter++}`, code);
+        el.innerHTML = svg;
+        el.removeAttribute('data-code');
+      } catch (err) {
+        const errPre = document.createElement('pre');
+        errPre.className = 'mermaid-error';
+        errPre.textContent = err.message || 'Mermaid レンダリングエラー';
+        el.replaceWith(errPre);
+      }
+    })
+  );
 }
 
 initEditor(editorEl, (text) => {
