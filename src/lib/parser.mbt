@@ -341,7 +341,7 @@ pub fn parse_markdown(input : String) -> String {
       bq_content = b1
       in_code_block = true
       code_content = ""
-      code_lang = line[3:].to_string().trim_end().to_string()
+      code_lang = line[3:].trim_end().to_string()
     // ----------------------------------------------------------------
     // Blockquote: > text
     // ----------------------------------------------------------------
