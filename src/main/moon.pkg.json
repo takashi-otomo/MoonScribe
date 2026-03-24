@@ -5,6 +5,10 @@
     "moonbitlang/core/encoding/utf8",
     "moonbitlang/core/json"
   ],
+  "test-import": [
+    "moonbitlang/async",
+    "moonbitlang/async/fs"
+  ],
   "is-main": true,
   "supported-targets": "native",
   "link": {
