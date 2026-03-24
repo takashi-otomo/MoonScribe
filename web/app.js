@@ -76,3 +76,23 @@ window.addEventListener('saveResponse', (e) => {
     showToast(`保存失敗: ${message}`, 'error');
   }
 });
+
+window.addEventListener('openFileResponse', (e) => {
+  const { success, path } = e.detail;
+  if (success && path) {
+    showToast('ファイルを開きました');
+    document.title = `MoonScribe \u2014 ${path.split('/').pop()}`;
+  } else if (!success && path) {
+    showToast(path, 'error');
+  }
+});
+
+window.addEventListener('saveAsResponse', (e) => {
+  const { success, path } = e.detail;
+  if (success && path) {
+    showToast('保存しました');
+    document.title = `MoonScribe \u2014 ${path.split('/').pop()}`;
+  } else if (!success && path) {
+    showToast(`保存失敗: ${path}`, 'error');
+  }
+});

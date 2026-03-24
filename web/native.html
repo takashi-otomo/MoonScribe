@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>MoonScribe</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e; color: #d4d4d4; }
+#editor { flex: 1; padding: 1rem; background: #1e1e1e; color: #d4d4d4; border: none; border-right: 1px solid #333; outline: none; resize: none; font-size: 14px; line-height: 1.6; overflow-y: auto; }
+#preview { flex: 1; padding: 1rem; overflow-y: auto; background: #1e1e1e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.8; font-size: 15px; }
+#preview h1, #preview h2, #preview h3 { margin-top: 1.5rem; margin-bottom: 0.5rem; color: #e0e0e0; }
+#preview p { margin-bottom: 1rem; }
+#preview code { background: #2d2d2d; padding: 0.1em 0.3em; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 0.9em; }
+#preview pre { background: #2d2d2d; padding: 1rem; border-radius: 4px; overflow-x: auto; margin-bottom: 1rem; white-space: pre-wrap; word-wrap: break-word; }
+#preview pre code { background: none; padding: 0; }
+#preview ul, #preview ol { margin-left: 1.5rem; margin-bottom: 1rem; }
+#preview blockquote { border-left: 3px solid #555; padding-left: 1rem; color: #999; margin-bottom: 1rem; }
+#preview a { color: #6ab0f5; }
+#toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; pointer-events: none; }
+.toast { background: #4caf50; color: #fff; padding: 10px 16px; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4); font-family: -apple-system, sans-serif; font-size: 13px; opacity: 0; animation: toast-in .2s ease forwards; pointer-events: auto; }
+.toast.toast-error { background: #e53935; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.mermaid-error { color: #f48771; background: #2d2d2d; padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }
+</style>
+<!-- Issue #78: defer でパース完了後・DOMContentLoaded 前に実行される。
+     loadFileURL:allowingReadAccessToURL: により vendor/ ディレクトリへのアクセスが許可されている。
+     ES module ではないため file:// でも cross-origin 制限を受けない。 -->
+<script defer src="vendor/mermaid.min.js"></script>
+</head>
+<body>
+<textarea id="editor" aria-label="Markdown エディタ" placeholder="Markdown を入力..."></textarea>
+<div id="preview" role="complementary" aria-label="プレビュー"></div>
+<div id="toast-container"></div>
+<script>
+(function() {
+  // Issue #30: Race Condition 対策用ペンディング変数（IIFE スコープ内、グローバル汚染防止）
+  var _pendingContent = null;
+  // sanitize.js と同期: HTML 特殊文字をエンティティにエスケープ（コードブロック・インラインコード用）
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#x27;');
+  }
+  // sanitize.js と同期: DOMParser 可用性チェック付きサニタイズ（Issue #30: WebView で DOMParser 不可時のフォールバック）
+  function sanitizeHtml(html) {
+    if (!html) return '';
+    if (typeof DOMParser !== 'undefined') {
+      var ALLOWED = {h1:1,h2:1,h3:1,h4:1,h5:1,h6:1,p:1,strong:1,em:1,code:1,pre:1,a:1,br:1,ul:1,ol:1,li:1,blockquote:1,img:1,input:1,table:1,thead:1,tbody:1,tr:1,th:1,td:1,del:1,sup:1,hr:1,section:1,div:1}; // div: Mermaid プレースホルダー (Issue #59)
+      var SAFE = {'http:':1,'https:':1,'mailto:':1};
+      var parser = new DOMParser();
+      var doc = parser.parseFromString(html, 'text/html');
+      var nodes = Array.prototype.slice.call(doc.body.querySelectorAll('*')).reverse();
+      nodes.forEach(function(el) {
+        var tag = el.tagName.toLowerCase();
+        if (tag === 'script' || tag === 'style') { el.remove(); return; }
+        if (!ALLOWED[tag]) {
+          var frag = doc.createDocumentFragment();
+          while (el.firstChild) frag.appendChild(el.firstChild);
+          el.parentNode && el.parentNode.replaceChild(frag, el);
+          return;
+        }
+        var attrs = Array.prototype.slice.call(el.attributes);
+        attrs.forEach(function(attr) {
+          var name = attr.name.toLowerCase();
+          if (name.indexOf('on') === 0) { el.removeAttribute(attr.name); return; }
+          if (name === 'href' || name === 'src') {
+            try {
+              var url = new URL(el.getAttribute(attr.name), 'https://localhost/');
+              if (!SAFE[url.protocol]) el.setAttribute(attr.name, '#');
+            } catch(e) { el.setAttribute(attr.name, '#'); }
+          }
+        });
+      });
+      return doc.body.innerHTML;
+    }
+    // フォールバック: 正規表現ベース（sanitize.js の _sanitizeWithRegex と同期）
+    var result = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    result = result.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
+    result = result.replace(/\s*\bon\w+\s*=\s*"[^"]*"/gi, '');
+    result = result.replace(/\s*\bon\w+\s*=\s*'[^']*'/gi, '');
+    result = result.replace(/\s*\bon\w+\s*=\s*[^\s>]*/gi, '');
+    result = result.replace(/\s*\bon\w+(?=[\s>])/gi, '');
+    result = result.replace(/href="(?:javascript|data|vbscript):[^"]*"/gi, 'href="#"');
+    result = result.replace(/href='(?:javascript|data|vbscript):[^']*'/gi, "href='#'");
+    result = result.replace(/src="(?:javascript|data|vbscript):[^"]*"/gi, 'src=""');
+    result = result.replace(/src='(?:javascript|data|vbscript):[^']*'/gi, "src=''");
+    return result;
+  }
+  // preview.js と同期: 絵文字辞書 (Issue #58: GFM 拡張)
+  var EMOJI = {smile:'😄',grinning:'😀',laughing:'😆',blush:'😊',heart_eyes:'😍',joy:'😂',sob:'😭',sweat:'😅',thinking:'🤔',wink:'😉',sunglasses:'😎',confused:'😕',cry:'😢',angry:'😠',ghost:'👻',alien:'👽',robot:'🤖',wave:'👋',thumbsup:'👍',thumbsdown:'👎',clap:'👏',pray:'🙏',muscle:'💪',ok_hand:'👌',raised_hands:'🙌',handshake:'🤝',heart:'❤️',tada:'🎉',sparkles:'✨',boom:'💥',fire:'🔥',star:'⭐',zap:'⚡',rainbow:'🌈',sun:'☀️',snowflake:'❄️',check:'✅',white_check_mark:'✅',heavy_check_mark:'✔️',x:'❌',warning:'⚠️',no_entry:'⛔',exclamation:'❗',question:'❓',sos:'🆘',new:'🆕',bulb:'💡',gem:'💎',eyes:'👀',sweat_drops:'💦',link:'🔗',rocket:'🚀',computer:'💻',key:'🔑',lock:'🔒',mag:'🔍',trophy:'🏆',dart:'🎯',memo:'📝',books:'📚',hammer:'🔨',wrench:'🔧',bell:'🔔',chart:'📊',calendar:'📅',pencil2:'✏️',construction:'🚧',globe_with_meridians:'🌐',recycle:'♻️',cat:'🐱',dog:'🐶',penguin:'🐧',pizza:'🍕',coffee:'☕',beer:'🍺',airplane:'✈️',car:'🚗',ship:'🚢',jp:'🇯🇵'};
+  // preview.js と同期: Markdown → HTML 変換 (Issue #58: GFM 拡張記法追加)
+  function renderMarkdown(text) {
+    if (!text) return '';
+    // Step 0: 脚注定義を収集・除去
+    var footnoteDefs = {};
+    var preprocessed = text.replace(/^\[\^([^\]]+)\]: (.+)$/gm, function(_, id, def) {
+      footnoteDefs[id] = def; return '';
+    });
+    // Step 1: コードブロック・インラインコードをプレースホルダーに退避（他の変換から保護）
+    var placeholders = [];
+    var html = preprocessed
+      .replace(/```(\S*)\n?([\s\S]*?)```/g, function(_, lang, code) {
+        var idx = placeholders.length;
+        if (lang === 'mermaid') {
+          // Mermaid ブロック: プレースホルダー div (Issue #59)
+          placeholders.push('<div class="mermaid" data-code="' + escapeHtml(code.trim()) + '"></div>');
+        } else {
+          placeholders.push('<pre><code>' + escapeHtml(code.replace(/^\n/, '')) + '</code></pre>');
+        }
+        return 'MOONSCRIBE_PH_BLOCK_' + idx + '_END';
+      })
+      .replace(/`([^`]+)`/g, function(_, code) {
+        var idx = placeholders.length;
+        placeholders.push('<code>' + escapeHtml(code) + '</code>');
+        return 'MOONSCRIBE_PH_INLINE_' + idx + '_END';
+      });
+    // Step 2: Markdown 変換（preview.js と同期）
+    function isSafeUrl(url) {
+      try {
+        var proto = new URL(url, 'https://localhost/').protocol;
+        return proto === 'http:' || proto === 'https:' || proto === 'mailto:';
+      } catch(e) { return false; }
+    }
+    // 画像（リンクより先に処理）
+    html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function(_, alt, src) {
+      var s = isSafeUrl(src) ? src : '#';
+      return '<img src="' + escapeHtml(s) + '" alt="' + escapeHtml(alt) + '">';
+    });
+    // リンク
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function(_, t, href) {
+      var h = isSafeUrl(href) ? href : '#';
+      return '<a href="' + escapeHtml(h) + '">' + t + '</a>';
+    });
+    // 自動リンク（[text](url) 変換後に処理）
+    html = html.replace(/(?<!["(=])(\bhttps?:\/\/[^\s<>"')*]*)/g, '<a href="$1">$1</a>');
+    // 見出し（h6→h1 の順で誤マッチ防止）
+    html = html
+      .replace(/^###### (.+)$/gm, '<h6>$1</h6>')
+      .replace(/^##### (.+)$/gm, '<h5>$1</h5>')
+      .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>');
+    // 引用（連続する > 行を1つの blockquote に）
+    html = html.replace(/^(?:> (?:.*\n?))+/gm, function(match) {
+      var content = match.replace(/^> /gm, '').replace(/\n/g, ' ');
+      return '<blockquote>' + content.trim() + '</blockquote>';
+    });
+    // 表（段落変換前に処理）
+    html = html.replace(/(\|.+\|[ \t]*\n\|[ \t]*[-:| \t]+\|[ \t]*(?:\n\|.+\|[ \t]*)*)/g, function(match) {
+      var lines = match.trim().split('\n');
+      if (lines.length < 3) return match;
+      var headers = lines[0].split('|').slice(1, -1).map(function(h) { return h.trim(); });
+      var bodyLines = lines.slice(2);
+      var theadRow = headers.map(function(h) { return '<th>' + h + '</th>'; }).join('');
+      var tbodyRows = bodyLines.map(function(line) {
+        var cells = line.split('|').slice(1, -1).map(function(c) { return c.trim(); });
+        return '<tr>' + cells.map(function(c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+      }).join('');
+      return '<table><thead><tr>' + theadRow + '</tr></thead><tbody>' + tbodyRows + '</tbody></table>';
+    });
+    // タスクリスト（箇条書きより先に処理、gim: 大文字X対応）
+    html = html
+      .replace(/^[-*] \[x\] (.+)$/gim, '<li><input type="checkbox" disabled checked> $1</li>')
+      .replace(/^[-*] \[ \] (.+)$/gm, '<li><input type="checkbox" disabled> $1</li>');
+    // 箇条書き（タスクリスト変換後の残り）
+    html = html.replace(/^[-*] (.+)$/gm, '<li>$1</li>');
+    // 連続する <li> を <ul> で囲む
+    html = html.replace(/(<li>[\s\S]*?<\/li>)(\n<li>[\s\S]*?<\/li>)*/g, function(match) {
+      return '<ul>' + match.replace(/\n/g, '') + '</ul>';
+    });
+    // 脚注参照
+    var fnOrder = [];
+    html = html.replace(/\[\^([^\]]+)\]/g, function(_, id) {
+      if (fnOrder.indexOf(id) === -1) fnOrder.push(id);
+      var idx = fnOrder.indexOf(id) + 1;
+      return '<sup id="fnref-' + id + '"><a href="#fn-' + id + '">' + idx + '</a></sup>';
+    });
+    // 打ち消し線
+    html = html.replace(/~~(.+?)~~/g, '<del>$1</del>');
+    // 太字・斜体
+    html = html
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>');
+    // 絵文字ショートコード
+    html = html.replace(/:([a-z_0-9]+):/g, function(match, code) { return EMOJI[code] || match; });
+    // 段落
+    html = html
+      .replace(/\n{2,}/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+    html = '<p>' + html + '</p>';
+    html = html.replace(/<p>(<h[1-6]>[\s\S]*?<\/h[1-6]>)<\/p>/g, '$1');
+    html = html.replace(/<p>(<blockquote>[\s\S]*?<\/blockquote>)<\/p>/g, '$1');
+    html = html.replace(/<p>(<ul>[\s\S]*?<\/ul>)<\/p>/g, '$1');
+    html = html.replace(/<p>(<table>[\s\S]*?<\/table>)<\/p>/g, '$1');
+    // Step 3: プレースホルダーを復元
+    html = html.replace(/MOONSCRIBE_PH_BLOCK_(\d+)_END/g, function(_, i) { return placeholders[parseInt(i)]; });
+    html = html.replace(/MOONSCRIBE_PH_INLINE_(\d+)_END/g, function(_, i) { return placeholders[parseInt(i)]; });
+    html = html.replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g, '$1');
+    html = html.replace(/<p>(<div class="mermaid"[^>]*><\/div>)<\/p>/g, '$1');
+    // 脚注セクション追加
+    if (fnOrder.length > 0) {
+      var fnItems = fnOrder.map(function(id) {
+        var def = footnoteDefs[id] || '';
+        return '<li id="fn-' + id + '">' + def + ' <a href="#fnref-' + id + '">↩</a></li>';
+      }).join('');
+      html += '<section class="footnotes"><ol>' + fnItems + '</ol></section>';
+    }
+    // Issue #30: sanitizeHtml 例外フォールバック
+    try { return sanitizeHtml(html); } catch(e) { return escapeHtml(html); }
+  }
+  // Issue #78: Mermaid ダイアグラムレンダリング
+  // <script defer src="vendor/mermaid.min.js"> がパース完了後・DOMContentLoaded 前に実行されるため、
+  // DOMContentLoaded 時点で globalThis.mermaid は利用可能。待機不要。
+  var _mermaidIdCounter = 0;
+  async function _renderMermaidDiagrams() {
+    var preview = document.getElementById('preview');
+    var els = Array.prototype.slice.call(preview.querySelectorAll('.mermaid[data-code]'));
+    if (els.length === 0) return;
+    if (!globalThis.mermaid) {
+      // mermaid.min.js のロードに失敗した場合はコードブロックにフォールバック
+      els.forEach(function(el) {
+        var pre = document.createElement('pre');
+        var code_el = document.createElement('code');
+        code_el.textContent = el.getAttribute('data-code') || '';
+        pre.appendChild(code_el);
+        el.parentNode && el.parentNode.replaceChild(pre, el);
+      });
+      return;
+    }
+    await Promise.all(els.map(async function(el) {
+      var code = el.getAttribute('data-code') || '';
+      var id = 'mermaid-diagram-' + (_mermaidIdCounter++);
+      try {
+        var result = await globalThis.mermaid.render(id, code);
+        el.innerHTML = result.svg;
+        el.removeAttribute('data-code');
+      } catch(err) {
+        // Mermaid がエラー時に document に挿入する残滓要素（爆弾アイコン等）を削除
+        [id, 'd' + id].forEach(function(elId) {
+          var stale = document.getElementById(elId);
+          if (stale) stale.remove();
+        });
+        var msg = (err && err.message) || String(err) || 'Mermaid レンダリングエラー';
+        var errPre = document.createElement('pre');
+        errPre.className = 'mermaid-error';
+        errPre.textContent = msg;
+        if (el.parentNode) { el.parentNode.replaceChild(errPre, el); }
+        else { el.innerHTML = '<pre class="mermaid-error">' + msg + '</pre>'; }
+      }
+    }));
+  }
+  // editor.js debounce と同期（ES5 互換: this/arguments を保持）
+  function debounce(fn, delay) {
+    var timer;
+    return function() {
+      var context = this;
+      var args = arguments;
+      clearTimeout(timer);
+      timer = setTimeout(function() { fn.apply(context, args); }, delay);
+    };
+  }
+  // Issue #32: eval_js から呼ばれる Native→JS キューヘルパー
+  window.__native__ = window.__native__ || {};
+  window.__native__.setInitialContentOrQueue = function(content) {
+    if (window.__bridge__) {
+      window.__bridge__.setInitialContent(content);
+    } else {
+      window.__pendingInitContent__ = content;
+    }
+  };
+  // bridge.js と同期: showToast, setInitialContent, onSaveResponse
+  var toastContainer = document.getElementById('toast-container');
+  function showToast(msg, type) {
+    var t = document.createElement('div');
+    t.className = 'toast' + (type === 'error' ? ' toast-error' : '');
+    t.textContent = msg;
+    toastContainer.appendChild(t);
+    setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 3000);
+  }
+  window.__bridge__ = {
+    setInitialContent: function(text) {
+      // Issue #30: Race Condition 対策 — DOMContentLoaded 前に呼ばれた場合はペンディング
+      if (document.readyState === 'loading') {
+        _pendingContent = text;
+      } else {
+        window.dispatchEvent(new CustomEvent('initialContent', { detail: text }));
+      }
+    },
+    save: function(content) {
+      if (typeof window.save === 'function') { window.save(content); }
+    },
+    onSaveResponse: function(success, message) {
+      window.dispatchEvent(new CustomEvent('saveResponse', { detail: { success: success, message: message } }));
+      if (success) {
+        showToast('保存しました', 'success');
+        document.title = 'MoonScribe \u2014 保存済み';
+      } else {
+        showToast('保存失敗: ' + message, 'error');
+      }
+    },
+    openFile: function() {
+      if (typeof window.openFile === 'function') { window.openFile(); }
+    },
+    saveAs: function(content) {
+      if (typeof window.saveAs === 'function') { window.saveAs(content); }
+    },
+    newDocument: function() {
+      if (typeof window.newDocument === 'function') { window.newDocument(); }
+    },
+    onOpenFileResponse: function(success, path) {
+      window.dispatchEvent(new CustomEvent('openFileResponse', { detail: { success: success, path: path } }));
+      if (success) {
+        showToast('ファイルを開きました', 'success');
+        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();
+      } else if (path) {
+        showToast(path, 'error');
+      }
+    },
+    onSaveAsResponse: function(success, path) {
+      window.dispatchEvent(new CustomEvent('saveAsResponse', { detail: { success: success, path: path } }));
+      if (success) {
+        showToast('保存しました', 'success');
+        document.title = 'MoonScribe \u2014 ' + path.split('/').pop();
+      } else if (path) {
+        showToast('保存失敗: ' + path, 'error');
+      }
+    },
+    onNewDocumentResponse: function() {
+      window.dispatchEvent(new CustomEvent('initialContent', { detail: '' }));
+      document.title = 'MoonScribe';
+      showToast('新規ドキュメント', 'success');
+    }
+  };
+  // パフォーマンス最適化: defer スクリプト完了を待たずに IIFE 時点でテキストを即時表示する。
+  // init_js (AtDocumentStart WKUserScript) により __pendingInitContent__ は IIFE 実行前に設定済み。
+  // IIFE はインライン <script> のため HTML パース完了直後に実行され、
+  // mermaid.min.js (defer) のロードを待たない。
+  var _pendingMermaid = false;
+  (function() {
+    var text = null;
+    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
+      text = window.__pendingInitContent__;
+      window.__pendingInitContent__ = null;
+    } else if (_pendingContent != null) {
+      text = _pendingContent;
+      _pendingContent = null;
+    }
+    if (text !== null) {
+      document.getElementById('editor').value = text;
+      document.getElementById('preview').innerHTML = renderMarkdown(text);
+      // mermaid ブロックが存在すれば DOMContentLoaded 後（mermaid ロード済み）に描画
+      _pendingMermaid = document.getElementById('preview').querySelectorAll('.mermaid[data-code]').length > 0;
+    }
+  })();
+
+  // Issue #30 + #32: DOMContentLoaded で mermaid 初期化 + 残りのペンディング処理
+  document.addEventListener('DOMContentLoaded', function() {
+    // Issue #78: defer スクリプトは DOMContentLoaded 前に完了しているため、
+    // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）
+    if (globalThis.mermaid) {
+      globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
+    }
+    // IIFE で未処理だったペンディングコンテンツのフォールバック処理
+    if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
+      window.__bridge__.setInitialContent(window.__pendingInitContent__);
+      window.__pendingInitContent__ = null;
+    }
+    if (_pendingContent != null) {
+      window.dispatchEvent(new CustomEvent('initialContent', { detail: _pendingContent }));
+      _pendingContent = null;
+    }
+    // IIFE でテキスト表示済みの mermaid ブロックを描画
+    if (_pendingMermaid) {
+      _pendingMermaid = false;
+      _renderMermaidDiagrams();
+    }
+  });
+  // editor.js と同期: キーボードショートカット (Issue #7: Cmd+S / Issue #41: Cmd+O, Cmd+N, Cmd+Shift+S)
+  document.addEventListener('keydown', function(e) {
+    var editor = document.getElementById('editor');
+    var key = e.key.toLowerCase();
+    if (e.metaKey && e.shiftKey && key === 's') {
+      e.preventDefault();
+      window.__bridge__.saveAs(editor.value);
+    } else if (e.metaKey && !e.shiftKey && key === 's') {
+      e.preventDefault();
+      window.__bridge__.save(editor.value);
+    } else if (e.metaKey && !e.shiftKey && key === 'o') {
+      e.preventDefault();
+      window.__bridge__.openFile();
+    } else if (e.metaKey && !e.shiftKey && key === 'n') {
+      e.preventDefault();
+      window.__bridge__.newDocument();
+    }
+  });
+  // editor.js と同期: detail は string または { content, filePath } オブジェクト (Phase 3)
+  window.addEventListener('initialContent', function(e) {
+    var text = typeof e.detail === 'object' && e.detail !== null
+      ? e.detail.content
+      : e.detail;
+    var editor = document.getElementById('editor');
+    editor.value = text;
+    document.getElementById('preview').innerHTML = renderMarkdown(text);
+    // mermaid がロード済みなら即時描画、未ロードなら DOMContentLoaded に委譲
+    if (globalThis.mermaid) {
+      _renderMermaidDiagrams();
+    } else {
+      _pendingMermaid = document.getElementById('preview').querySelectorAll('.mermaid[data-code]').length > 0;
+    }
+  });
+  var debouncedPreview = debounce(function() {
+    document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value);
+    _renderMermaidDiagrams();
+  }, 150);
+  document.getElementById('editor').addEventListener('input', debouncedPreview);
+})();
+</script>
+</body>
+</html>

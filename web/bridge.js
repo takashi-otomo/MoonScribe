@@ -65,12 +65,16 @@ window.__bridge__ = {
   },
 
   /**
-   * JS → Bun: 現在のエディタ内容をファイルに保存する。
-   * Electrobun IPC "saveFile" イベントを送信する。
+   * JS → Native/Bun: 現在のエディタ内容をファイルに保存する。
+   * ネイティブ webview_bind ('save') を優先し、なければ Electrobun IPC にフォールバック。
    * @param {string} content - 保存するコンテンツ
    */
   save(content) {
-    _ipc_send('saveFile', { filePath: _currentFilePath, content });
+    if (typeof window.save === 'function') {
+      window.save(content); // native webview_bind
+    } else {
+      _ipc_send('saveFile', { filePath: _currentFilePath, content }); // Electrobun
+    }
   },
 
   /**
@@ -85,26 +89,38 @@ window.__bridge__ = {
   },
 
   /**
-   * JS → Bun: ファイル選択ダイアログを開く。
-   * Electrobun IPC "openFileDialog" イベントを送信する。
+   * JS → Native/Bun: ファイル選択ダイアログを開く。
+   * ネイティブ webview_bind ('openFile') を優先し、なければ Electrobun IPC にフォールバック。
    */
   openFile() {
-    _ipc_send('openFileDialog', {});
+    if (typeof window.openFile === 'function') {
+      window.openFile(); // native webview_bind
+    } else {
+      _ipc_send('openFileDialog', {}); // Electrobun
+    }
   },
 
   /**
-   * JS → Bun: 別名で保存ダイアログを開く。
+   * JS → Native/Bun: 別名で保存ダイアログを開く。
    * @param {string} content - 保存するコンテンツ
    */
   saveAs(content) {
-    _ipc_send('saveAs', { content });
+    if (typeof window.saveAs === 'function') {
+      window.saveAs(content); // native webview_bind
+    } else {
+      _ipc_send('saveAs', { content }); // Electrobun
+    }
   },
 
   /**
-   * JS → Bun: 新規ドキュメントを作成する。
+   * JS → Native/Bun: 新規ドキュメントを作成する。
    */
   newDocument() {
-    _ipc_send('newDocument', {});
+    if (typeof window.newDocument === 'function') {
+      window.newDocument(); // native webview_bind
+    } else {
+      _ipc_send('newDocument', {}); // Electrobun
+    }
   },
 
   /**

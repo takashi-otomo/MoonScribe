@@ -15,6 +15,22 @@
 /// ローカル変数を使うと生存期間の問題が生じるため Ref で保持する（Issue #7 P0-1 設計）
 let g_file_path : Ref[String?] = { val: None }
 
+///| Derive the web/ directory path from the executable path (Issue #78).
+///  exe contains "/_build/" → take the prefix as the project root.
+///  Returns None if the pattern is not found (relative path or unknown layout).
+///
+///  Example:
+///    /Users/alice/MoonScribe/_build/native/debug/build/src/main/main.exe
+///    → Some("/Users/alice/MoonScribe/web")
+pub fn get_web_dir_from_exe(exe : String) -> String? {
+  let parts = exe.split("/_build/").map(fn(sv) { sv.to_string() }).collect()
+  if parts.length() >= 2 && parts[0] != "" {
+    Some(parts[0] + "/web")
+  } else {
+    None
+  }
+}
+
 ///| Extract file path from CLI args.
 ///  args[0] is the program name (skipped); args[1] is the file path.
 ///  Returns None if no file path is provided or if the path is empty.
@@ -141,6 +157,7 @@ pub fn web_html() -> String {
     ".toast { background: #4caf50; color: #fff; padding: 10px 16px; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4); font-family: -apple-system, sans-serif; font-size: 13px; opacity: 0; animation: toast-in .2s ease forwards; pointer-events: auto; }",
     ".toast.toast-error { background: #e53935; }",
     "@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }",
+    ".mermaid-error { color: #f48771; background: #2d2d2d; padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }",
     "</style>",
     "</head>",
     "<body>",
@@ -328,6 +345,42 @@ pub fn web_html() -> String {
     "    // Issue #30: sanitizeHtml 例外フォールバック",
     "    try { return sanitizeHtml(html); } catch(e) { return escapeHtml(html); }",
     "  }",
+    "  // Issue #78: Mermaid ダイアグラムレンダリング（native.html の _renderMermaidDiagrams と同期）",
+    "  // このフォールバックパス（web_html()）では mermaid.min.js をロードしないため、",
+    "  // globalThis.mermaid は常に未定義。mermaid ブロックはコードブロックとして表示する。",
+    "  var _mermaidIdCounter = 0;",
+    "  async function _renderMermaidDiagrams() {",
+    "    var preview = document.getElementById('preview');",
+    "    var els = Array.prototype.slice.call(preview.querySelectorAll('.mermaid[data-code]'));",
+    "    if (els.length === 0) return;",
+    "    // フォールバックパスでは mermaid は利用不可 → 即時コードブロックに変換",
+    "    if (!globalThis.mermaid) {",
+    "      els.forEach(function(el) {",
+    "        var pre = document.createElement('pre');",
+    "        var code_el = document.createElement('code');",
+    "        code_el.textContent = el.getAttribute('data-code') || '';",
+    "        pre.appendChild(code_el);",
+    "        el.parentNode && el.parentNode.replaceChild(pre, el);",
+    "      });",
+    "      return;",
+    "    }",
+    "    await Promise.all(els.map(async function(el) {",
+    "      var code = el.getAttribute('data-code') || '';",
+    "      var id = 'mermaid-diagram-' + (_mermaidIdCounter++);",
+    "      try {",
+    "        var result = await globalThis.mermaid.render(id, code);",
+    "        el.innerHTML = result.svg;",
+    "        el.removeAttribute('data-code');",
+    "      } catch(err) {",
+    "        var msg = (err && err.message) || String(err) || 'Mermaid レンダリングエラー';",
+    "        var errPre = document.createElement('pre');",
+    "        errPre.className = 'mermaid-error';",
+    "        errPre.textContent = msg;",
+    "        if (el.parentNode) { el.parentNode.replaceChild(errPre, el); }",
+    "        else { el.innerHTML = '<pre class=\"mermaid-error\">' + msg + '</pre>'; }",
+    "      }",
+    "    }));",
+    "  }",
     "  // editor.js debounce と同期（ES5 互換: this/arguments を保持）",
     "  function debounce(fn, delay) {",
     "    var timer;",
@@ -460,9 +513,11 @@ pub fn web_html() -> String {
     "    var editor = document.getElementById('editor');",
     "    editor.value = text;",
     "    document.getElementById('preview').innerHTML = renderMarkdown(text);",
+    "    _renderMermaidDiagrams();",
     "  });",
     "  var debouncedPreview = debounce(function() {",
     "    document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value);",
+    "    _renderMermaidDiagrams();",
     "  }, 150);",
     "  document.getElementById('editor').addEventListener('input', debouncedPreview);",
     "})();",
@@ -486,7 +541,17 @@ fn main {
   // ※旧実装では async @lib.read_file のハングにより init_js が呼ばれなかったが、
   //   read_file_sync（同期C FFI）に切り替えたため問題なし。
   @ffi.init_js(w, "window.__pendingInitContent__ = \{json_str}")
-  @ffi.set_html(w, web_html())
+  // Issue #78: native.html を loadFileURL で読み込む。
+  // <script defer src="vendor/mermaid.min.js"> により mermaid.js をディスクから直接ロードし、
+  // eval_js / init_js の IPC サイズ制限を回避する。
+  let exe = if args.length() > 0 { args[0] } else { "" }
+  match get_web_dir_from_exe(exe) {
+    Some(web_dir) =>
+      @ffi.load_file_url(w, web_dir + "/native.html", web_dir)
+    None =>
+      // web ディレクトリが特定できない場合はインライン HTML にフォールバック
+      @ffi.set_html(w, web_html())
+  }
   // save コールバック（Cmd+S 上書き保存 Bridge）
   @ffi.bind(w, "save", fn(seq, req) {
     match g_file_path.val {
