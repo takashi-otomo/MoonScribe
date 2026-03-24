@@ -41,7 +41,8 @@ export function renderMarkdown(text, options = {}) {
         const highlighted = lang
           ? hljs.highlight(rawCode, { language: lang }).value
           : hljs.highlightAuto(rawCode).value;
-        const cls = lang ? `hljs language-${lang}` : 'hljs';
+        // escapeHtml(lang): lang は \S* にマッチするため " を含む可能性があり属性値をエスケープする
+        const cls = lang ? `hljs language-${escapeHtml(lang)}` : 'hljs';
         placeholders.push(`<pre><code class="${cls}">${highlighted}</code></pre>`);
       } else {
         placeholders.push(`<pre><code>${escapeHtml(code.replace(/^\n/, ''))}</code></pre>`);
