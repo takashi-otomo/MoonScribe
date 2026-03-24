@@ -287,6 +287,7 @@ pub fn parse_markdown(input : String) -> String {
   let mut html = ""
   let mut in_code_block = false
   let mut code_content = ""
+  let mut code_lang = ""
   let mut current_para = ""
   let mut in_list = false
   let mut bq_content = ""
@@ -299,8 +300,14 @@ pub fn parse_markdown(input : String) -> String {
     if in_code_block {
       if line.has_prefix("```") {
         html =
-          html + "<pre><code>" + escape_html_content(code_content) + "</code></pre>"
+          if code_lang == "mermaid" {
+            // Mermaid プレースホルダー (Issue #59): app.js の mermaid.run() で SVG に置換
+            html + "<div class=\"mermaid\" data-code=\"" + escape_html_content(code_content) + "\"></div>"
+          } else {
+            html + "<pre><code>" + escape_html_content(code_content) + "</code></pre>"
+          }
         code_content = ""
+        code_lang = ""
         in_code_block = false
       } else {
         code_content =
@@ -316,6 +323,7 @@ pub fn parse_markdown(input : String) -> String {
       bq_content = ""
       in_code_block = true
       code_content = ""
+      code_lang = line[3:].to_string()
     // ----------------------------------------------------------------
     // Blockquote: > text
     // ----------------------------------------------------------------
