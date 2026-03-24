@@ -11,9 +11,11 @@ import { EMOJI_MAP } from './emoji.js';
 /**
  * Markdown テキストを HTML 文字列に変換する（純粋関数）。
  * @param {string} text - Markdown テキスト
+ * @param {{ highlighter?: import('highlight.js').HLJSApi | null }} [options] - オプション
+ *   highlighter: highlight.js インスタンス。省略または null の場合は escapeHtml フォールバック。
  * @returns {string} サニタイズ済みの HTML 文字列
  */
-export function renderMarkdown(text) {
+export function renderMarkdown(text, options = {}) {
   if (!text) return '';
 
   // --- Step 0: 脚注定義を収集・除去（プレースホルダー退避前）---
@@ -25,6 +27,7 @@ export function renderMarkdown(text) {
 
   // --- Step 1: コードブロック・インラインコードをプレースホルダーに退避 ---
   const placeholders = [];
+  const hljs = options.highlighter || null;
 
   let html = preprocessed
     .replace(/```(\S*)\n?([\s\S]*?)```/g, (_, lang, code) => {
@@ -32,6 +35,14 @@ export function renderMarkdown(text) {
       if (lang === 'mermaid') {
         // Mermaid ブロック: プレースホルダー div を生成（sanitize 通過後に mermaid.run() で SVG に置換）
         placeholders.push(`<div class="mermaid" data-code="${escapeHtml(code.trim())}"></div>`);
+      } else if (hljs) {
+        // highlight.js ハイライト（依存注入）
+        const rawCode = code.replace(/^\n/, '');
+        const highlighted = lang
+          ? hljs.highlight(rawCode, { language: lang }).value
+          : hljs.highlightAuto(rawCode).value;
+        const cls = lang ? `hljs language-${lang}` : 'hljs';
+        placeholders.push(`<pre><code class="${cls}">${highlighted}</code></pre>`);
       } else {
         placeholders.push(`<pre><code>${escapeHtml(code.replace(/^\n/, ''))}</code></pre>`);
       }
@@ -167,7 +178,8 @@ export function renderMarkdown(text) {
  * プレビュー要素に HTML をレンダリングする。
  * @param {HTMLElement} previewEl - プレビューの DOM 要素
  * @param {string} text - Markdown テキスト
+ * @param {{ highlighter?: import('highlight.js').HLJSApi | null }} [options]
  */
-export function updatePreview(previewEl, text) {
-  previewEl.innerHTML = renderMarkdown(text);
+export function updatePreview(previewEl, text, options = {}) {
+  previewEl.innerHTML = renderMarkdown(text, options);
 }

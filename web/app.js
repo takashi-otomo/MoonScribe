@@ -23,6 +23,12 @@ if (globalThis.mermaid) {
   });
 }
 
+// highlight.js 初期化（IIFE build — vendor/highlight.min.js で globalThis.hljs として提供）
+// Issue #62 (ダークモード) 対応時にテーマ CSS を動的切り替えする
+if (globalThis.hljs) {
+  globalThis.hljs.configure({ ignoreUnescapedHTML: true });
+}
+
 /**
  * mermaid div プレースホルダーを SVG ダイアグラムに置換する（非同期後処理）。
  * renderMarkdown() の同期フェーズ後に呼び出す。
@@ -52,7 +58,7 @@ async function _renderMermaidDiagrams(previewEl) {
 }
 
 initEditor(editorEl, (text) => {
-  updatePreview(previewEl, text);
+  updatePreview(previewEl, text, { highlighter: globalThis.hljs || null });
   _renderMermaidDiagrams(previewEl);
 });
 

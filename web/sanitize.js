@@ -28,6 +28,8 @@ const _ALLOWED_TAGS = new Set([
   'del', 'sup', 'hr', 'section',
   // Mermaid プレースホルダー (Issue #59) — data-code 属性は escapeHtml 済み・on* 属性は除去済み
   'div',
+  // シンタックスハイライト (Issue #60) — hljs が生成する <span class="hljs-*"> を通過させる
+  'span',
 ]);
 const _SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
