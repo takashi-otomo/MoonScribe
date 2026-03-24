@@ -1,6 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderMarkdown } from '../preview.js';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 describe('renderMarkdown', () => {
   test('# Hello を <h1>Hello</h1> に変換する', () => {
@@ -522,9 +527,8 @@ describe('シンタックスハイライト (Issue #60)', () => {
     const input = '```javascript\nconst x = 1;\n```';
     // When: highlighter を渡さない（既存の呼び出し形式）
     const result = renderMarkdown(input);
-    // Then: <pre><code> は存在し、hljs クラスは付与されない
-    assert.ok(result.includes('<pre>'), `<pre> がない: ${result}`);
-    assert.ok(result.includes('<code>'), `<code> がない: ${result}`);
+    // Then: <pre><code> 構造が存在し、hljs クラスは付与されない
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
     assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
   });
 
@@ -533,8 +537,18 @@ describe('シンタックスハイライト (Issue #60)', () => {
     const input = '```javascript\nconst x = 1;\n```';
     // When
     const result = renderMarkdown(input, { highlighter: null });
-    // Then: クラッシュせず <pre><code> が出力される
-    assert.ok(result.includes('<pre>'), `<pre> がない: ${result}`);
+    // Then: クラッシュせず <pre><code> 構造が出力される
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
+    assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
+  });
+
+  test('#60: hljs が undefined の場合も escapeHtml フォールバックで正常動作する', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: undefined });
+    // Then: クラッシュせず <pre><code> 構造が出力される
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
     assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
   });
 
@@ -589,5 +603,19 @@ describe('シンタックスハイライト (Issue #60)', () => {
     // Then: 両言語のクラスが含まれる
     assert.ok(result.includes('language-javascript'), `language-javascript がない: ${result}`);
     assert.ok(result.includes('language-python'), `language-python がない: ${result}`);
+  });
+
+  test('#60: web/vendor/highlight.min.js が配置されている（CDN 依存なし）', () => {
+    // Given / When
+    const jsPath = resolve(__dirname, '../vendor/highlight.min.js');
+    // Then
+    assert.ok(existsSync(jsPath), `highlight.min.js が vendor/ にない: ${jsPath}`);
+  });
+
+  test('#60: web/vendor/highlight.min.css が配置されている（CDN 依存なし）', () => {
+    // Given / When
+    const cssPath = resolve(__dirname, '../vendor/highlight.min.css');
+    // Then
+    assert.ok(existsSync(cssPath), `highlight.min.css が vendor/ にない: ${cssPath}`);
   });
 });
