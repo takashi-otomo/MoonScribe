@@ -241,3 +241,128 @@ describe('renderMarkdown', () => {
     assert.ok(result.includes('alt="alt&quot;text"'), `alt のエスケープが見つからない: ${result}`);
   });
 });
+
+// --- Issue #58: GFM 拡張記法 ---
+
+describe('GFM 拡張記法 (Issue #58)', () => {
+  // 表
+  test('#58: GFM 表を <table> タグにレンダリングする', () => {
+    // Given
+    const input = '| A | B |\n|---|---|\n| 1 | 2 |';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<table>'), `table タグなし: ${result}`);
+    assert.ok(result.includes('<td>'), `td タグなし: ${result}`);
+  });
+
+  test('#58: 表ヘッダーを <th> タグにレンダリングする', () => {
+    // Given
+    const input = '| Col1 | Col2 |\n|------|------|\n| a | b |';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<th>'), `th タグなし: ${result}`);
+    assert.ok(result.includes('Col1'), `ヘッダーテキストなし: ${result}`);
+  });
+
+  // タスクリスト 大文字 X
+  test('#58: - [X] 大文字 X を checked checkbox にレンダリングする', () => {
+    // Given
+    const input = '- [X] done item';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(
+      result.includes('type="checkbox"') && result.includes('checked'),
+      `大文字 X が checked にならない: ${result}`
+    );
+  });
+
+  // 打ち消し線
+  test('#58: ~~text~~ を <del>text</del> にレンダリングする', () => {
+    // Given
+    const input = '~~strikethrough~~';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<del>strikethrough</del>'), `del タグなし: ${result}`);
+  });
+
+  // 脚注
+  test('#58: 脚注参照 [^1] を <sup> タグにレンダリングする', () => {
+    // Given
+    const input = 'text[^1]\n\n[^1]: note text';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<sup'), `sup タグなし: ${result}`);
+  });
+
+  test('#58: 脚注定義を末尾の注釈セクションにレンダリングする', () => {
+    // Given
+    const input = 'text[^1]\n\n[^1]: note text';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('footnotes'), `footnotes クラスなし: ${result}`);
+    assert.ok(result.includes('note text'), `注釈テキストなし: ${result}`);
+  });
+
+  // 絵文字ショートコード
+  test('#58: :smile: を 😄 に変換する', () => {
+    // Given
+    const input = ':smile:';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('😄'), `:smile: が変換されない: ${result}`);
+  });
+
+  test('#58: :tada: を 🎉 に変換する', () => {
+    // Given
+    const input = ':tada:';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('🎉'), `:tada: が変換されない: ${result}`);
+  });
+
+  test('#58: 未定義ショートコード :unknown: はそのまま出力される', () => {
+    // Given
+    const input = ':unknown:';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes(':unknown:'), `未定義ショートコードが消えた: ${result}`);
+  });
+
+  // 自動リンク
+  test('#58: https:// URL を <a> タグにレンダリングする', () => {
+    // Given
+    const input = 'https://example.com';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<a href="https://example.com"'), `a タグなし: ${result}`);
+  });
+
+  test('#58: http:// URL を <a> タグにレンダリングする', () => {
+    // Given
+    const input = 'http://example.com';
+    // When
+    const result = renderMarkdown(input);
+    // Then
+    assert.ok(result.includes('<a href="http://example.com"'), `a タグなし: ${result}`);
+  });
+
+  test('#58: [text](url) リンクが自動リンクで二重変換されない', () => {
+    // Given
+    const input = '[GitHub](https://github.com)';
+    // When
+    const result = renderMarkdown(input);
+    // Then: <a> が1件のみ
+    const matches = result.match(/<a /g);
+    assert.equal(matches ? matches.length : 0, 1, `a タグが複数ある: ${result}`);
+  });
+});
