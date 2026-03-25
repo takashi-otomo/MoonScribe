@@ -280,7 +280,7 @@ graph invalid syntax !!!
 
 コードブロックに言語別ハイライトが正常に適用されることを確認してください。
 
-### 言語指定あり — MoonBit
+### 言語指定あり — MoonBit（highlight.js 未対応言語 — ハイライトなしは想定通り）
 
 ```moonbit
 pub fn fibonacci(n : Int) -> Int {
