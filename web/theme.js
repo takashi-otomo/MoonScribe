@@ -47,7 +47,8 @@ export function initTheme({ storage = _defaultStorage(), prefersColorScheme = nu
  * @returns {'dark'|'light'} 切り替え後のテーマ
  */
 export function toggleTheme(currentTheme) {
-  const next = currentTheme === 'light' ? 'dark' : 'light';
+  const current = currentTheme ?? getTheme() ?? _resolveOsTheme(null);
+  const next = current === 'light' ? 'dark' : 'light';
   _applyTheme(next);
   _persistTheme(next);
   return next;

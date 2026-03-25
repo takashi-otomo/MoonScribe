@@ -447,7 +447,11 @@ pre code.hljs { background: none; padding: 0; }
 
   document.addEventListener('DOMContentLoaded', function() {
     // Issue #78: defer スクリプトは DOMContentLoaded 前に完了しているため、
-    // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）
+    // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）。
+    // NOTE: _initNativeTheme() はインラインスクリプトとして同期実行されるが、
+    // その時点では mermaid.min.js（defer）がまだロードされていないため
+    // _applyNativeTheme 内の mermaid.initialize() が実質スキップされている。
+    // よってここでの mermaid.initialize() は冗長ではなく、テーマ付き初期化の唯一の有効呼び出しである。
     var _currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     if (globalThis.mermaid) {
       globalThis.mermaid.initialize({ startOnLoad: false, theme: _currentTheme, securityLevel: 'strict' });

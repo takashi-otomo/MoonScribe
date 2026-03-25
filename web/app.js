@@ -20,7 +20,7 @@ initTheme();
 const themeToggleBtn = document.getElementById('theme-toggle');
 if (themeToggleBtn) {
   themeToggleBtn.addEventListener('click', () => {
-    const next = toggleTheme(getTheme() || 'dark');
+    const next = toggleTheme();
     // Mermaid ダイアグラムを現在のテーマで再レンダリング
     _rerenderMermaidDiagrams(previewEl);
   });
@@ -32,20 +32,16 @@ hljs.configure({ ignoreUnescapedHTML: true });
 
 /**
  * テーマ変更時に既存 Mermaid ダイアグラムを再レンダリングする。
- * mermaid.initialize() はテーマ変更済みなので、data-code を復元して再実行する。
+ * 成功・失敗にかかわらず data-original-code を持つすべての .mermaid 要素を対象にする。
  * @param {HTMLElement} previewEl
  */
 async function _rerenderMermaidDiagrams(previewEl) {
   if (!globalThis.mermaid) return;
-  // SVG をリセットして data-code を復元（innerHTML から取得不可のため span に保存済みコードを利用）
-  const svgEls = previewEl.querySelectorAll('.mermaid svg');
-  for (const svg of svgEls) {
-    const wrapper = svg.parentElement;
-    const code = wrapper.getAttribute('data-original-code');
-    if (code) {
-      wrapper.setAttribute('data-code', code);
-      wrapper.innerHTML = '';
-    }
+  const mermaidEls = previewEl.querySelectorAll('.mermaid[data-original-code]');
+  for (const el of mermaidEls) {
+    const code = el.getAttribute('data-original-code');
+    el.setAttribute('data-code', code);
+    el.innerHTML = '';
   }
   await _renderMermaidDiagrams(previewEl);
 }
@@ -73,7 +69,11 @@ async function _renderMermaidDiagrams(previewEl) {
         const errPre = document.createElement('pre');
         errPre.className = 'mermaid-error';
         errPre.textContent = err.message || 'Mermaid レンダリングエラー';
-        el.replaceWith(errPre);
+        // el を DOM に残し data-original-code を保持することで、テーマ変更時の再レンダリングを可能にする
+        el.setAttribute('data-original-code', code);
+        el.innerHTML = '';
+        el.appendChild(errPre);
+        el.removeAttribute('data-code');
       }
     })
   );
