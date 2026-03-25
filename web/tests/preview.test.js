@@ -618,4 +618,11 @@ describe('シンタックスハイライト (Issue #60)', () => {
     // Then
     assert.ok(existsSync(cssPath), `highlight.min.css が vendor/ にない: ${cssPath}`);
   });
+
+  test('#60: web/vendor/highlight.iife.min.js が配置されている（native.html 用 IIFE ビルド）', () => {
+    // Given / When
+    const iifeJsPath = resolve(__dirname, '../vendor/highlight.iife.min.js');
+    // Then
+    assert.ok(existsSync(iifeJsPath), `highlight.iife.min.js が vendor/ にない: ${iifeJsPath}`);
+  });
 });
