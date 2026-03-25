@@ -288,6 +288,7 @@ pre code.hljs { background: none; padding: 0; }
       var id = 'mermaid-diagram-' + (_mermaidIdCounter++);
       try {
         var result = await globalThis.mermaid.render(id, code);
+        el.setAttribute('data-original-code', code); // テーマ再レンダリング用に保存
         el.innerHTML = result.svg;
         el.removeAttribute('data-code');
       } catch(err) {
@@ -300,10 +301,27 @@ pre code.hljs { background: none; padding: 0; }
         var errPre = document.createElement('pre');
         errPre.className = 'mermaid-error';
         errPre.textContent = msg;
-        if (el.parentNode) { el.parentNode.replaceChild(errPre, el); }
-        else { el.innerHTML = '<pre class="mermaid-error">' + msg + '</pre>'; }
+        // el を DOM に残し data-original-code を保持することで、テーマ変更時の再レンダリングを可能にする
+        el.setAttribute('data-original-code', code);
+        el.innerHTML = '';
+        el.appendChild(errPre);
+        el.removeAttribute('data-code');
       }
     }));
+  }
+  // Issue #62: テーマ変更時に既存 Mermaid ダイアグラムを再レンダリングする（app.js と同等）
+  // NOTE: app.js の _rerenderMermaidDiagrams と同等のロジックをインラインで実装（file:// 制約）
+  async function _rerenderMermaidDiagrams() {
+    if (!globalThis.mermaid) return;
+    var preview = document.getElementById('preview');
+    var mermaidEls = Array.prototype.slice.call(preview.querySelectorAll('.mermaid[data-original-code]'));
+    for (var i = 0; i < mermaidEls.length; i++) {
+      var el = mermaidEls[i];
+      var code = el.getAttribute('data-original-code');
+      el.setAttribute('data-code', code);
+      el.innerHTML = '';
+    }
+    await _renderMermaidDiagrams();
   }
   // editor.js debounce と同期（ES5 互換: this/arguments を保持）
   function debounce(fn, delay) {
@@ -449,6 +467,7 @@ pre code.hljs { background: none; padding: 0; }
     var next = current === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(THEME_KEY, next); } catch(e) {}
     _applyNativeTheme(next);
+    _rerenderMermaidDiagrams(); // Issue #62: テーマ変更時に既存ダイアグラムを再レンダリング
   });
 
   document.addEventListener('DOMContentLoaded', function() {
