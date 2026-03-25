@@ -8,7 +8,12 @@
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
-/* テーマ変数 (Issue #62) */
+/* テーマ変数 + Highlight.js ライトテーマ上書き (Issue #62)
+   NOTE: 以下の CSS 変数定義および hljs ライトテーマ上書きは web/styles.css と同等の内容を
+   インラインで定義している。これは意図的な重複であり、アーキテクチャ上の制約による。
+   native.html は WKWebView の file:// プロトコルで読み込まれるため、外部 CSS ファイル
+   （styles.css）を import する代替手段がない。
+   この重複の解消については Issue #87 で追跡する（将来の WebView 改善時に対応予定）。 */
 :root, [data-theme="dark"] {
   --bg-base: #1e1e1e; --bg-code: #2d2d2d; --text-primary: #d4d4d4; --text-heading: #e0e0e0;
   --text-muted: #999; --border-editor: #333; --border-blockquote: #555; --link-color: #6ab0f5;
