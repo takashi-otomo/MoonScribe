@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { initTheme, toggleTheme } from '../theme.js';
+import { initTheme, toggleTheme, getTheme } from '../theme.js';
 
 describe('initTheme', () => {
   test('localStorage に "dark" が保存されている場合、ダークテーマで初期化する', () => {
@@ -97,5 +97,17 @@ describe('initTheme — エッジケース', () => {
 
     // Then
     assert.strictEqual(theme, 'dark');
+  });
+});
+
+describe('getTheme', () => {
+  test('Node.js 環境（document 未定義）では null を返す', () => {
+    // Given: Node.js テスト環境では document が存在しない
+
+    // When
+    const result = getTheme();
+
+    // Then
+    assert.strictEqual(result, null);
   });
 });
