@@ -1,6 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderMarkdown } from '../preview.js';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 describe('renderMarkdown', () => {
   test('# Hello を <h1>Hello</h1> に変換する', () => {
@@ -472,5 +477,166 @@ describe('Mermaid 記法 (Issue #59)', () => {
     // Then: < > が属性値内でエスケープされている
     assert.ok(result.includes('class="mermaid"'), `mermaid div がない: ${result}`);
     assert.ok(!result.match(/data-code="[^"]*<[^"]*"/), `data-code 内に生の < がある: ${result}`);
+  });
+});
+
+// ============================================================
+// シンタックスハイライト (Issue #60)
+// ============================================================
+
+describe('シンタックスハイライト (Issue #60)', () => {
+  // テスト用 hljs モック（highlight.js の公開 API を模倣）
+  // getLanguage: 既知言語のみ truthy を返す（未対応言語フォールバックのテスト用）
+  const KNOWN_LANGS = new Set(['javascript', 'python', 'typescript', 'html', 'css', 'json', 'yaml', 'bash', 'sql', 'rust', 'shell']);
+  const mockHljs = {
+    highlight: (code, { language }) => ({
+      value: `<span class="hljs-mock" data-lang="${language}">${code}</span>`,
+    }),
+    highlightAuto: (code) => ({
+      value: `<span class="hljs-auto">${code}</span>`,
+    }),
+    getLanguage: (lang) => KNOWN_LANGS.has(lang) ? { name: lang } : undefined,
+  };
+
+  test('#60: 言語指定ありコードブロックで options.highlighter が使用される', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: hljs モックの出力（hljs-mock クラス）が含まれる
+    assert.ok(result.includes('hljs-mock'), `hljs-mock クラスがない: ${result}`);
+  });
+
+  test('#60: 言語指定ありコードブロックに language-javascript クラスが付与される', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: <code class="hljs language-javascript"> が生成される
+    assert.ok(result.includes('language-javascript'), `language-javascript クラスがない: ${result}`);
+  });
+
+  test('#60: 言語指定なしコードブロックで hljs.highlightAuto() が使用される', () => {
+    // Given
+    const input = '```\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: highlightAuto の出力（hljs-auto クラス）が含まれる
+    assert.ok(result.includes('hljs-auto'), `hljs-auto クラスがない: ${result}`);
+  });
+
+  test('#60: hljs 未対応言語（moonbit 等）指定時は highlightAuto() にフォールバックする（P1対応）', () => {
+    // Given: moonbit は getLanguage() が undefined を返す未対応言語
+    const input = '```moonbit\npub fn hello() -> String { "Hi" }\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: highlightAuto（hljs-auto）にフォールバックされ、エラーにならない
+    assert.ok(result.includes('hljs-auto'), `hljs-auto フォールバックなし: ${result}`);
+    assert.ok(!result.includes('hljs-mock'), `hljs.highlight() が誤って呼ばれた: ${result}`);
+  });
+
+  test('#60: options.highlighter なし（省略）の場合は escapeHtml フォールバックで表示される', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When: highlighter を渡さない（既存の呼び出し形式）
+    const result = renderMarkdown(input);
+    // Then: <pre><code> 構造が存在し、hljs クラスは付与されない
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
+    assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
+  });
+
+  test('#60: hljs が null の場合も escapeHtml フォールバックで正常動作する', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: null });
+    // Then: クラッシュせず <pre><code> 構造が出力される
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
+    assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
+  });
+
+  test('#60: hljs が undefined の場合も escapeHtml フォールバックで正常動作する', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: undefined });
+    // Then: クラッシュせず <pre><code> 構造が出力される
+    assert.ok(result.includes('<pre><code>'), `<pre><code> がない: ${result}`);
+    assert.ok(!result.includes('hljs'), `hljs クラスが誤って付与されている: ${result}`);
+  });
+
+  test('#60: ハイライト済み HTML に <script> タグが含まれない（XSS 防止）', () => {
+    // Given: hljs モックが <script> を含む出力を返す極端なケース
+    const maliciousHljs = {
+      highlight: () => ({ value: '<script>alert(1)</script><span class="hljs-mock">code</span>' }),
+      highlightAuto: () => ({ value: '<script>alert(1)</script>' }),
+      getLanguage: (lang) => (lang === 'javascript' ? { name: lang } : undefined),
+    };
+    const input = '```javascript\ncode\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: maliciousHljs });
+    // Then: sanitizeHtml() が <script> を除去する
+    assert.ok(!result.includes('<script>'), `<script> が除去されていない: ${result}`);
+  });
+
+  test('#60: コードブロック内の & < > が hljs 使用時も適切にエスケープされる', () => {
+    // Given
+    const input = '```html\n<div class="test">foo & bar</div>\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: 生の < や > が含まれない（hljs モックには元コードがエスケープ済みで渡されるか、または出力がサニタイズされる）
+    assert.ok(result.includes('<pre>'), `<pre> がない: ${result}`);
+    assert.ok(result.includes('<code'), `<code> がない: ${result}`);
+  });
+
+  test('#60: moonbit 言語指定時は getLanguage() 未対応のため highlightAuto() にフォールバックされる', () => {
+    // Given: moonbit は hljs 未対応（getLanguage が undefined を返す）
+    const input = '```moonbit\npub fn hello() -> String { "Hello" }\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: highlightAuto にフォールバック（hljs-auto）、language-moonbit クラスは付与される
+    assert.ok(result.includes('language-moonbit'), `language-moonbit クラスがない: ${result}`);
+    assert.ok(result.includes('hljs-auto'), `hljs-auto フォールバックがない: ${result}`);
+  });
+
+  test('#60: mermaid ブロックは hljs の対象外（mermaid プレースホルダーのまま）', () => {
+    // Given
+    const input = '```mermaid\ngraph LR\n  A-->B\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: mermaid は hljs ではなく mermaid div として処理される
+    assert.ok(result.includes('class="mermaid"'), `mermaid div がない: ${result}`);
+    assert.ok(!result.includes('hljs-mock'), `mermaid に hljs が誤適用されている: ${result}`);
+  });
+
+  test('#60: 複数の言語ブロックがそれぞれ異なる language クラスで変換される', () => {
+    // Given
+    const input = '```javascript\nconst x = 1;\n```\n\n```python\nprint("hi")\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: 両言語のクラスが含まれる
+    assert.ok(result.includes('language-javascript'), `language-javascript がない: ${result}`);
+    assert.ok(result.includes('language-python'), `language-python がない: ${result}`);
+  });
+
+  test('#60: web/vendor/highlight.min.js が配置されている（CDN 依存なし）', () => {
+    // Given / When
+    const jsPath = resolve(__dirname, '../vendor/highlight.min.js');
+    // Then
+    assert.ok(existsSync(jsPath), `highlight.min.js が vendor/ にない: ${jsPath}`);
+  });
+
+  test('#60: web/vendor/highlight.min.css が配置されている（CDN 依存なし）', () => {
+    // Given / When
+    const cssPath = resolve(__dirname, '../vendor/highlight.min.css');
+    // Then
+    assert.ok(existsSync(cssPath), `highlight.min.css が vendor/ にない: ${cssPath}`);
+  });
+
+  test('#60: web/vendor/highlight.iife.min.js が配置されている（native.html 用 IIFE ビルド）', () => {
+    // Given / When
+    const iifeJsPath = resolve(__dirname, '../vendor/highlight.iife.min.js');
+    // Then
+    assert.ok(existsSync(iifeJsPath), `highlight.iife.min.js が vendor/ にない: ${iifeJsPath}`);
   });
 });

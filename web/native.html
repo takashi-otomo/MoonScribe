@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>MoonScribe</title>
+<!-- highlight.js テーマ CSS (Issue #60) — インラインスタイルより先に読み込み、上書き可能にする -->
+<link rel="stylesheet" href="vendor/highlight.min.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
@@ -22,7 +24,12 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
 .toast.toast-error { background: #e53935; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .mermaid-error { color: #f48771; background: #2d2d2d; padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }
+/* highlight.js テーマ (Issue #60) — hljs 背景を透過させ pre の背景 #2d2d2d を使う */
+pre code.hljs { background: none; padding: 0; }
 </style>
+<!-- Issue #60: highlight.js IIFE ビルド。var hljs がトップレベルで宣言されるため window.hljs に相当。
+     Issue #78 の mermaid.min.js と同じ defer パターン。 -->
+<script defer src="vendor/highlight.iife.min.js"></script>
 <!-- Issue #78: defer でパース完了後・DOMContentLoaded 前に実行される。
      loadFileURL:allowingReadAccessToURL: により vendor/ ディレクトリへのアクセスが許可されている。
      ES module ではないため file:// でも cross-origin 制限を受けない。 -->
@@ -49,7 +56,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
   function sanitizeHtml(html) {
     if (!html) return '';
     if (typeof DOMParser !== 'undefined') {
-      var ALLOWED = {h1:1,h2:1,h3:1,h4:1,h5:1,h6:1,p:1,strong:1,em:1,code:1,pre:1,a:1,br:1,ul:1,ol:1,li:1,blockquote:1,img:1,input:1,table:1,thead:1,tbody:1,tr:1,th:1,td:1,del:1,sup:1,hr:1,section:1,div:1}; // div: Mermaid プレースホルダー (Issue #59)
+      var ALLOWED = {h1:1,h2:1,h3:1,h4:1,h5:1,h6:1,p:1,strong:1,em:1,code:1,pre:1,a:1,br:1,ul:1,ol:1,li:1,blockquote:1,img:1,input:1,table:1,thead:1,tbody:1,tr:1,th:1,td:1,del:1,sup:1,hr:1,section:1,div:1,span:1}; // div: Mermaid (Issue #59) / span: hljs (Issue #60)
       var SAFE = {'http:':1,'https:':1,'mailto:':1};
       var parser = new DOMParser();
       var doc = parser.parseFromString(html, 'text/html');
@@ -93,7 +100,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
   // preview.js と同期: 絵文字辞書 (Issue #58: GFM 拡張)
   var EMOJI = {smile:'😄',grinning:'😀',laughing:'😆',blush:'😊',heart_eyes:'😍',joy:'😂',sob:'😭',sweat:'😅',thinking:'🤔',wink:'😉',sunglasses:'😎',confused:'😕',cry:'😢',angry:'😠',ghost:'👻',alien:'👽',robot:'🤖',wave:'👋',thumbsup:'👍',thumbsdown:'👎',clap:'👏',pray:'🙏',muscle:'💪',ok_hand:'👌',raised_hands:'🙌',handshake:'🤝',heart:'❤️',tada:'🎉',sparkles:'✨',boom:'💥',fire:'🔥',star:'⭐',zap:'⚡',rainbow:'🌈',sun:'☀️',snowflake:'❄️',check:'✅',white_check_mark:'✅',heavy_check_mark:'✔️',x:'❌',warning:'⚠️',no_entry:'⛔',exclamation:'❗',question:'❓',sos:'🆘',new:'🆕',bulb:'💡',gem:'💎',eyes:'👀',sweat_drops:'💦',link:'🔗',rocket:'🚀',computer:'💻',key:'🔑',lock:'🔒',mag:'🔍',trophy:'🏆',dart:'🎯',memo:'📝',books:'📚',hammer:'🔨',wrench:'🔧',bell:'🔔',chart:'📊',calendar:'📅',pencil2:'✏️',construction:'🚧',globe_with_meridians:'🌐',recycle:'♻️',cat:'🐱',dog:'🐶',penguin:'🐧',pizza:'🍕',coffee:'☕',beer:'🍺',airplane:'✈️',car:'🚗',ship:'🚢',jp:'🇯🇵'};
   // preview.js と同期: Markdown → HTML 変換 (Issue #58: GFM 拡張記法追加)
-  function renderMarkdown(text) {
+  function renderMarkdown(text, hljsInst) {
     if (!text) return '';
     // Step 0: 脚注定義を収集・除去
     var footnoteDefs = {};
@@ -108,6 +115,16 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
         if (lang === 'mermaid') {
           // Mermaid ブロック: プレースホルダー div (Issue #59)
           placeholders.push('<div class="mermaid" data-code="' + escapeHtml(code.trim()) + '"></div>');
+        } else if (hljsInst) {
+          // highlight.js シンタックスハイライト (Issue #60)
+          var rawCode = code.replace(/^\n/, '');
+          var highlighted;
+          // lang が hljs 未対応の場合は highlightAuto() にフォールバック（MoonBit 等）
+          highlighted = (lang && hljsInst.getLanguage(lang))
+            ? hljsInst.highlight(rawCode, { language: lang, ignoreIllegals: true }).value
+            : hljsInst.highlightAuto(rawCode).value;
+          var cls = lang ? 'hljs language-' + escapeHtml(lang) : 'hljs';
+          placeholders.push('<pre><code class="' + cls + '">' + highlighted + '</code></pre>');
         } else {
           placeholders.push('<pre><code>' + escapeHtml(code.replace(/^\n/, '')) + '</code></pre>');
         }
@@ -365,6 +382,19 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     if (globalThis.mermaid) {
       globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
     }
+    // Issue #60: hljs 初期化（highlight.iife.min.js も defer で DOMContentLoaded 前にロード済み）
+    if (window.hljs) {
+      window.hljs.configure({ ignoreUnescapedHTML: true });
+      // IIFE で hljs なしで描画済みのコンテンツをハイライト付きで再描画
+      var _editorEl = document.getElementById('editor');
+      var _previewEl = document.getElementById('preview');
+      if (_editorEl && _previewEl && _editorEl.value) {
+        _previewEl.innerHTML = renderMarkdown(_editorEl.value, window.hljs);
+        if (_previewEl.querySelectorAll('.mermaid[data-code]').length > 0) {
+          _renderMermaidDiagrams();
+        }
+      }
+    }
     // IIFE で未処理だったペンディングコンテンツのフォールバック処理
     if (typeof window.__pendingInitContent__ !== 'undefined' && window.__pendingInitContent__ !== null) {
       window.__bridge__.setInitialContent(window.__pendingInitContent__);
@@ -405,7 +435,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
       : e.detail;
     var editor = document.getElementById('editor');
     editor.value = text;
-    document.getElementById('preview').innerHTML = renderMarkdown(text);
+    document.getElementById('preview').innerHTML = renderMarkdown(text, window.hljs);
     // mermaid がロード済みなら即時描画、未ロードなら DOMContentLoaded に委譲
     if (globalThis.mermaid) {
       _renderMermaidDiagrams();
@@ -414,7 +444,7 @@ body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e
     }
   });
   var debouncedPreview = debounce(function() {
-    document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value);
+    document.getElementById('preview').innerHTML = renderMarkdown(document.getElementById('editor').value, window.hljs);
     _renderMermaidDiagrams();
   }, 150);
   document.getElementById('editor').addEventListener('input', debouncedPreview);
