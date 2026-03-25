@@ -43,21 +43,16 @@ export function initScrollSync(editorEl, previewEl) {
 
   let isSyncing = false;
 
-  editorEl.addEventListener('scroll', () => {
+  const sync = (source, target) => {
     if (isSyncing) return;
     isSyncing = true;
-    const ratio = calcScrollRatio(editorEl.scrollTop, editorEl.scrollHeight, editorEl.clientHeight);
-    previewEl.scrollTop = ratio * (previewEl.scrollHeight - previewEl.clientHeight);
+    const ratio = calcScrollRatio(source.scrollTop, source.scrollHeight, source.clientHeight);
+    target.scrollTop = ratio * (target.scrollHeight - target.clientHeight);
     raf(() => { isSyncing = false; });
-  });
+  };
 
-  previewEl.addEventListener('scroll', () => {
-    if (isSyncing) return;
-    isSyncing = true;
-    const ratio = calcScrollRatio(previewEl.scrollTop, previewEl.scrollHeight, previewEl.clientHeight);
-    editorEl.scrollTop = ratio * (editorEl.scrollHeight - editorEl.clientHeight);
-    raf(() => { isSyncing = false; });
-  });
+  editorEl.addEventListener('scroll', () => sync(editorEl, previewEl));
+  previewEl.addEventListener('scroll', () => sync(previewEl, editorEl));
 }
 
 /**
