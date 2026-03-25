@@ -38,8 +38,9 @@ export function renderMarkdown(text, options = {}) {
       } else if (hljs) {
         // highlight.js ハイライト（依存注入）
         const rawCode = code.replace(/^\n/, '');
-        const highlighted = lang
-          ? hljs.highlight(rawCode, { language: lang }).value
+        // lang が hljs 未対応の場合は highlightAuto() にフォールバック（MoonBit 等）
+        const highlighted = (lang && hljs.getLanguage(lang))
+          ? hljs.highlight(rawCode, { language: lang, ignoreIllegals: true }).value
           : hljs.highlightAuto(rawCode).value;
         // escapeHtml(lang): lang は \S* にマッチするため " を含む可能性があり属性値をエスケープする
         const cls = lang ? `hljs language-${escapeHtml(lang)}` : 'hljs';

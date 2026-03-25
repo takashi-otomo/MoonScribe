@@ -119,13 +119,10 @@ pre code.hljs { background: none; padding: 0; }
           // highlight.js シンタックスハイライト (Issue #60)
           var rawCode = code.replace(/^\n/, '');
           var highlighted;
-          try {
-            highlighted = lang
-              ? hljsInst.highlight(rawCode, { language: lang, ignoreIllegals: true }).value
-              : hljsInst.highlightAuto(rawCode).value;
-          } catch(e) {
-            highlighted = escapeHtml(rawCode);
-          }
+          // lang が hljs 未対応の場合は highlightAuto() にフォールバック（MoonBit 等）
+          highlighted = (lang && hljsInst.getLanguage(lang))
+            ? hljsInst.highlight(rawCode, { language: lang, ignoreIllegals: true }).value
+            : hljsInst.highlightAuto(rawCode).value;
           var cls = lang ? 'hljs language-' + escapeHtml(lang) : 'hljs';
           placeholders.push('<pre><code class="' + cls + '">' + highlighted + '</code></pre>');
         } else {

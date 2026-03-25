@@ -486,6 +486,8 @@ describe('Mermaid 記法 (Issue #59)', () => {
 
 describe('シンタックスハイライト (Issue #60)', () => {
   // テスト用 hljs モック（highlight.js の公開 API を模倣）
+  // getLanguage: 既知言語のみ truthy を返す（未対応言語フォールバックのテスト用）
+  const KNOWN_LANGS = new Set(['javascript', 'python', 'typescript', 'html', 'css', 'json', 'yaml', 'bash', 'sql', 'rust', 'shell']);
   const mockHljs = {
     highlight: (code, { language }) => ({
       value: `<span class="hljs-mock" data-lang="${language}">${code}</span>`,
@@ -493,6 +495,7 @@ describe('シンタックスハイライト (Issue #60)', () => {
     highlightAuto: (code) => ({
       value: `<span class="hljs-auto">${code}</span>`,
     }),
+    getLanguage: (lang) => KNOWN_LANGS.has(lang) ? { name: lang } : undefined,
   };
 
   test('#60: 言語指定ありコードブロックで options.highlighter が使用される', () => {
@@ -520,6 +523,16 @@ describe('シンタックスハイライト (Issue #60)', () => {
     const result = renderMarkdown(input, { highlighter: mockHljs });
     // Then: highlightAuto の出力（hljs-auto クラス）が含まれる
     assert.ok(result.includes('hljs-auto'), `hljs-auto クラスがない: ${result}`);
+  });
+
+  test('#60: hljs 未対応言語（moonbit 等）指定時は highlightAuto() にフォールバックする（P1対応）', () => {
+    // Given: moonbit は getLanguage() が undefined を返す未対応言語
+    const input = '```moonbit\npub fn hello() -> String { "Hi" }\n```';
+    // When
+    const result = renderMarkdown(input, { highlighter: mockHljs });
+    // Then: highlightAuto（hljs-auto）にフォールバックされ、エラーにならない
+    assert.ok(result.includes('hljs-auto'), `hljs-auto フォールバックなし: ${result}`);
+    assert.ok(!result.includes('hljs-mock'), `hljs.highlight() が誤って呼ばれた: ${result}`);
   });
 
   test('#60: options.highlighter なし（省略）の場合は escapeHtml フォールバックで表示される', () => {
@@ -557,6 +570,7 @@ describe('シンタックスハイライト (Issue #60)', () => {
     const maliciousHljs = {
       highlight: () => ({ value: '<script>alert(1)</script><span class="hljs-mock">code</span>' }),
       highlightAuto: () => ({ value: '<script>alert(1)</script>' }),
+      getLanguage: (lang) => (lang === 'javascript' ? { name: lang } : undefined),
     };
     const input = '```javascript\ncode\n```';
     // When
@@ -575,14 +589,14 @@ describe('シンタックスハイライト (Issue #60)', () => {
     assert.ok(result.includes('<code'), `<code> がない: ${result}`);
   });
 
-  test('#60: moonbit 言語指定のコードブロックにハイライトが適用される', () => {
-    // Given
+  test('#60: moonbit 言語指定時は getLanguage() 未対応のため highlightAuto() にフォールバックされる', () => {
+    // Given: moonbit は hljs 未対応（getLanguage が undefined を返す）
     const input = '```moonbit\npub fn hello() -> String { "Hello" }\n```';
     // When
     const result = renderMarkdown(input, { highlighter: mockHljs });
-    // Then
+    // Then: highlightAuto にフォールバック（hljs-auto）、language-moonbit クラスは付与される
     assert.ok(result.includes('language-moonbit'), `language-moonbit クラスがない: ${result}`);
-    assert.ok(result.includes('hljs-mock'), `hljs-mock クラスがない: ${result}`);
+    assert.ok(result.includes('hljs-auto'), `hljs-auto フォールバックがない: ${result}`);
   });
 
   test('#60: mermaid ブロックは hljs の対象外（mermaid プレースホルダーのまま）', () => {
