@@ -43,7 +43,7 @@ export function initTheme({ storage = _defaultStorage(), prefersColorScheme = nu
  * テーマを切り替える（light → dark / dark → light）。
  * localStorage に保存する。
  *
- * @param {'dark'|'light'} currentTheme 現在のテーマ
+ * @param {'dark'|'light'} [currentTheme] 現在のテーマ。省略時は DOM から現在のテーマを読み取る。
  * @returns {'dark'|'light'} 切り替え後のテーマ
  */
 export function toggleTheme(currentTheme) {

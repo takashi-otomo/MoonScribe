@@ -433,7 +433,8 @@ pre code.hljs { background: none; padding: 0; }
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
         var manual; try { manual = localStorage.getItem(THEME_KEY); } catch(ex) {}
-        if (!manual) { _applyNativeTheme(e.matches ? 'dark' : 'light'); }
+        // theme.js と同様に有効な値（'dark'/'light'）かチェックする（不正な値は手動設定と見なさない）
+        if (manual !== 'dark' && manual !== 'light') { _applyNativeTheme(e.matches ? 'dark' : 'light'); }
       });
     }
   }

@@ -20,7 +20,7 @@ initTheme();
 const themeToggleBtn = document.getElementById('theme-toggle');
 if (themeToggleBtn) {
   themeToggleBtn.addEventListener('click', () => {
-    const next = toggleTheme();
+    toggleTheme();
     // Mermaid ダイアグラムを現在のテーマで再レンダリング
     _rerenderMermaidDiagrams(previewEl);
   });
