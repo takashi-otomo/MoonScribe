@@ -3,6 +3,8 @@ import { initEditor, initScrollSync } from './editor.js';
 import { updatePreview } from './preview.js';
 // highlight.js を ES module として直接 import（グローバル変数依存を排除）
 import hljs from './vendor/highlight.min.js';
+// テーマ制御モジュール (Issue #62)
+import { initTheme, toggleTheme, getTheme } from './theme.js';
 
 const editorEl = document.getElementById('editor');
 const previewEl = document.getElementById('preview');
@@ -11,23 +13,40 @@ const toastContainer = document.getElementById('toast-container');
 // Mermaid ダイアグラム ID 用モジュールスコープカウンター（Date.now() より一意性が高い）
 let _mermaidIdCounter = 0;
 
-// Mermaid 初期化（IIFE build — vendor/mermaid.min.js で globalThis.mermaid として提供）
-// Issue #62 (ダークモード) 対応時に getCurrentMermaidTheme() を動的に更新する
-function getCurrentMermaidTheme() {
-  return 'dark'; // Phase 4.4 (Issue #62) で動的切り替えに更新する
-}
+// テーマ初期化 — index.html で mermaid.min.js (defer) が app.js (module) より前に出現するため、
+// HTML 仕様の defer/module 出現順実行保証により globalThis.mermaid はここで確実に利用可能。
+// _applyTheme() 内の mermaid.initialize() は確実に実行される。
+initTheme();
 
-if (globalThis.mermaid) {
-  globalThis.mermaid.initialize({
-    startOnLoad: false,
-    theme: getCurrentMermaidTheme(),
-    securityLevel: 'strict', // SVG 内スクリプト埋め込みを防止
+// テーマ切り替えボタン (Issue #62)
+const themeToggleBtn = document.getElementById('theme-toggle');
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener('click', () => {
+    toggleTheme();
+    // Mermaid ダイアグラムを現在のテーマで再レンダリング
+    _rerenderMermaidDiagrams(previewEl);
   });
 }
 
 // highlight.js 初期化（ES module import — グローバル変数非依存）
-// Issue #62 (ダークモード) 対応時にテーマ CSS を動的切り替えする
+// テーマは styles.css の [data-theme] セレクタで自動切り替え（JS操作不要）
 hljs.configure({ ignoreUnescapedHTML: true });
+
+/**
+ * テーマ変更時に既存 Mermaid ダイアグラムを再レンダリングする。
+ * 成功・失敗にかかわらず data-original-code を持つすべての .mermaid 要素を対象にする。
+ * @param {HTMLElement} previewEl
+ */
+async function _rerenderMermaidDiagrams(previewEl) {
+  if (!globalThis.mermaid) return;
+  const mermaidEls = previewEl.querySelectorAll('.mermaid[data-original-code]');
+  for (const el of mermaidEls) {
+    const code = el.getAttribute('data-original-code');
+    el.setAttribute('data-code', code);
+    el.innerHTML = '';
+  }
+  await _renderMermaidDiagrams(previewEl);
+}
 
 /**
  * mermaid div プレースホルダーを SVG ダイアグラムに置換する（非同期後処理）。
@@ -43,15 +62,26 @@ async function _renderMermaidDiagrams(previewEl) {
   await Promise.all(
     Array.from(mermaidEls).map(async (el) => {
       const code = el.getAttribute('data-code');
+      const id = `mermaid-diagram-${_mermaidIdCounter++}`;
       try {
-        const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${_mermaidIdCounter++}`, code);
+        const { svg } = await globalThis.mermaid.render(id, code);
+        el.setAttribute('data-original-code', code); // テーマ再レンダリング用に保存
         el.innerHTML = svg;
         el.removeAttribute('data-code');
       } catch (err) {
+        // Mermaid がエラー時に document に挿入する残滓要素を削除（native.html との整合）
+        [id, `d${id}`].forEach(elId => {
+          const stale = document.getElementById(elId);
+          if (stale) stale.remove();
+        });
         const errPre = document.createElement('pre');
         errPre.className = 'mermaid-error';
         errPre.textContent = err.message || 'Mermaid レンダリングエラー';
-        el.replaceWith(errPre);
+        // el を DOM に残し data-original-code を保持することで、テーマ変更時の再レンダリングを可能にする
+        el.setAttribute('data-original-code', code);
+        el.innerHTML = '';
+        el.appendChild(errPre);
+        el.removeAttribute('data-code');
       }
     })
   );
