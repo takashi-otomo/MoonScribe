@@ -13,7 +13,9 @@ const toastContainer = document.getElementById('toast-container');
 // Mermaid ダイアグラム ID 用モジュールスコープカウンター（Date.now() より一意性が高い）
 let _mermaidIdCounter = 0;
 
-// テーマ初期化 — Mermaid 初期化より先に実行する（theme が Mermaid.initialize() を呼ぶため）
+// テーマ初期化 — index.html で mermaid.min.js (defer) が app.js (module) より前に出現するため、
+// HTML 仕様の defer/module 出現順実行保証により globalThis.mermaid はここで確実に利用可能。
+// _applyTheme() 内の mermaid.initialize() は確実に実行される。
 initTheme();
 
 // テーマ切り替えボタン (Issue #62)
