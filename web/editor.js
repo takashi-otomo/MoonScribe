@@ -36,6 +36,7 @@ export function calcScrollRatio(scrollTop, scrollHeight, clientHeight) {
  * @param {HTMLElement} previewEl - プレビュー要素（div）
  */
 export function initScrollSync(editorEl, previewEl) {
+  // テスト環境（Node.js）では requestAnimationFrame が存在しないため setTimeout にフォールバック
   const raf = typeof requestAnimationFrame !== 'undefined'
     ? requestAnimationFrame
     : (fn) => setTimeout(fn, 0);

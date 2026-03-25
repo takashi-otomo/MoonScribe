@@ -182,6 +182,14 @@ describe('calcScrollRatio', () => {
     assert.strictEqual(ratio, 0.5);
   });
 
+  test('scrollTop が最大値のとき ratio=1.0 を返す', () => {
+    // Given: scrollTop=100, scrollHeight=200, clientHeight=100 → ratio=1.0
+    // When
+    const ratio = calcScrollRatio(100, 200, 100);
+    // Then
+    assert.strictEqual(ratio, 1.0);
+  });
+
   test('ゼロ除算ガード: scrollHeight === clientHeight のとき 0 を返す', () => {
     // Given: スクロール不要（スクロールバーなし）
     // When
@@ -198,6 +206,20 @@ describe('calcScrollRatio', () => {
 });
 
 describe('initScrollSync', () => {
+  let savedRaf;
+  beforeEach(() => {
+    // Node.js には requestAnimationFrame がないため同期スタブで代替する
+    savedRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  });
+  afterEach(() => {
+    if (savedRaf === undefined) {
+      delete globalThis.requestAnimationFrame;
+    } else {
+      globalThis.requestAnimationFrame = savedRaf;
+    }
+  });
+
   test('エディタをスクロールするとプレビューが追従する（エディタ→プレビュー方向）', () => {
     // Given
     const editorListeners = {};
