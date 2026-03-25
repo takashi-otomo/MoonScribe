@@ -1,5 +1,5 @@
 import './bridge.js';
-import { initEditor } from './editor.js';
+import { initEditor, initScrollSync } from './editor.js';
 import { updatePreview } from './preview.js';
 // highlight.js を ES module として直接 import（グローバル変数依存を排除）
 import hljs from './vendor/highlight.min.js';
@@ -61,6 +61,9 @@ initEditor(editorEl, (text) => {
   updatePreview(previewEl, text, { highlighter: hljs });
   _renderMermaidDiagrams(previewEl);
 });
+
+// Issue #61: スクロール同期（エディタ ↔ プレビュー双方向）
+initScrollSync(editorEl, previewEl);
 
 // 保存フィードバック UI: トースト通知 + タイトルバー更新 (Issue #7)
 function showToast(message, type = 'success') {

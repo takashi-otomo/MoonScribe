@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { initEditor } from '../editor.js';
+import { initEditor, calcScrollRatio, initScrollSync } from '../editor.js';
 
 describe('initEditor', () => {
   let originalWindow;
@@ -169,5 +169,132 @@ describe('initEditor', () => {
 
     // Then
     assert.equal(saveCalled, false);
+  });
+});
+
+// Issue #61: スクロール同期
+describe('calcScrollRatio', () => {
+  test('スクロール比率を正しく計算する', () => {
+    // Given: scrollTop=50, scrollHeight=200, clientHeight=100 → ratio=0.5
+    // When
+    const ratio = calcScrollRatio(50, 200, 100);
+    // Then
+    assert.strictEqual(ratio, 0.5);
+  });
+
+  test('ゼロ除算ガード: scrollHeight === clientHeight のとき 0 を返す', () => {
+    // Given: スクロール不要（スクロールバーなし）
+    // When
+    const ratio = calcScrollRatio(0, 100, 100);
+    // Then
+    assert.strictEqual(ratio, 0);
+  });
+
+  test('スクロール高さが 0 の場合にエラーが発生しない', () => {
+    // Given: scrollHeight === clientHeight
+    // When / Then
+    assert.doesNotThrow(() => calcScrollRatio(0, 100, 100));
+  });
+});
+
+describe('initScrollSync', () => {
+  test('エディタをスクロールするとプレビューが追従する（エディタ→プレビュー方向）', () => {
+    // Given
+    const editorListeners = {};
+    const previewListeners = {};
+    const mockEditor = {
+      scrollTop: 50,
+      scrollHeight: 200,
+      clientHeight: 100,
+      addEventListener: (type, fn) => { editorListeners[type] = fn; },
+    };
+    const mockPreview = {
+      scrollTop: 0,
+      scrollHeight: 400,
+      clientHeight: 200,
+      addEventListener: (type, fn) => { previewListeners[type] = fn; },
+    };
+
+    // When
+    initScrollSync(mockEditor, mockPreview);
+    editorListeners['scroll']();
+
+    // Then: ratio=0.5, previewScrollTop = 0.5 * (400-200) = 100
+    assert.strictEqual(mockPreview.scrollTop, 100);
+  });
+
+  test('プレビューをスクロールするとエディタが追従する（プレビュー→エディタ方向）', () => {
+    // Given
+    const editorListeners = {};
+    const previewListeners = {};
+    const mockEditor = {
+      scrollTop: 0,
+      scrollHeight: 200,
+      clientHeight: 100,
+      addEventListener: (type, fn) => { editorListeners[type] = fn; },
+    };
+    const mockPreview = {
+      scrollTop: 100,
+      scrollHeight: 400,
+      clientHeight: 200,
+      addEventListener: (type, fn) => { previewListeners[type] = fn; },
+    };
+
+    // When
+    initScrollSync(mockEditor, mockPreview);
+    previewListeners['scroll']();
+
+    // Then: previewRatio=0.5, editorScrollTop = 0.5 * (200-100) = 50
+    assert.strictEqual(mockEditor.scrollTop, 50);
+  });
+
+  test('isSyncing フラグにより無限ループが発生しない', () => {
+    // Given
+    const editorListeners = {};
+    const previewListeners = {};
+    const mockEditor = {
+      scrollTop: 50,
+      scrollHeight: 200,
+      clientHeight: 100,
+      addEventListener: (type, fn) => { editorListeners[type] = fn; },
+    };
+    const mockPreview = {
+      scrollTop: 0,
+      scrollHeight: 400,
+      clientHeight: 200,
+      addEventListener: (type, fn) => { previewListeners[type] = fn; },
+    };
+
+    // When: エディタスクロール発火（isSyncing=true になる）
+    initScrollSync(mockEditor, mockPreview);
+    editorListeners['scroll'](); // mockPreview.scrollTop=100 に更新
+
+    // isSyncing=true の間にプレビューのスクロールイベントを手動発火
+    const editorScrollTopBefore = mockEditor.scrollTop; // 50 のまま
+    if (previewListeners['scroll']) previewListeners['scroll']();
+
+    // Then: isSyncing=true のためエディタScrollTopは変わっていない
+    assert.strictEqual(mockEditor.scrollTop, editorScrollTopBefore);
+  });
+
+  test('スクロール不要なコンテンツ（短いドキュメント）でエラーが発生しない', () => {
+    // Given: scrollHeight === clientHeight（スクロールバーなし）
+    const editorListeners = {};
+    const mockEditor = {
+      scrollTop: 0,
+      scrollHeight: 100,
+      clientHeight: 100,
+      addEventListener: (type, fn) => { editorListeners[type] = fn; },
+    };
+    const mockPreview = {
+      scrollTop: 0,
+      scrollHeight: 100,
+      clientHeight: 100,
+      addEventListener: () => {},
+    };
+
+    // When / Then
+    initScrollSync(mockEditor, mockPreview);
+    assert.doesNotThrow(() => editorListeners['scroll']());
   });
 });

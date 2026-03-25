@@ -17,6 +17,49 @@ function debounce(fn, delay) {
 }
 
 /**
+ * スクロール比率を計算する。
+ * @param {number} scrollTop - 現在のスクロール位置
+ * @param {number} scrollHeight - コンテンツ全体の高さ
+ * @param {number} clientHeight - 表示領域の高さ
+ * @returns {number} スクロール比率（0〜1）。スクロール不要な場合は 0。
+ */
+export function calcScrollRatio(scrollTop, scrollHeight, clientHeight) {
+  const scrollable = scrollHeight - clientHeight;
+  if (scrollable <= 0) return 0;
+  return scrollTop / scrollable;
+}
+
+/**
+ * エディタとプレビューのスクロールを双方向に同期する。
+ * isSyncing フラグで相互発火によるループを防止する。
+ * @param {HTMLElement} editorEl - エディタ要素（textarea）
+ * @param {HTMLElement} previewEl - プレビュー要素（div）
+ */
+export function initScrollSync(editorEl, previewEl) {
+  const raf = typeof requestAnimationFrame !== 'undefined'
+    ? requestAnimationFrame
+    : (fn) => setTimeout(fn, 0);
+
+  let isSyncing = false;
+
+  editorEl.addEventListener('scroll', () => {
+    if (isSyncing) return;
+    isSyncing = true;
+    const ratio = calcScrollRatio(editorEl.scrollTop, editorEl.scrollHeight, editorEl.clientHeight);
+    previewEl.scrollTop = ratio * (previewEl.scrollHeight - previewEl.clientHeight);
+    raf(() => { isSyncing = false; });
+  });
+
+  previewEl.addEventListener('scroll', () => {
+    if (isSyncing) return;
+    isSyncing = true;
+    const ratio = calcScrollRatio(previewEl.scrollTop, previewEl.scrollHeight, previewEl.clientHeight);
+    editorEl.scrollTop = ratio * (editorEl.scrollHeight - editorEl.clientHeight);
+    raf(() => { isSyncing = false; });
+  });
+}
+
+/**
  * エディタを初期化する。
  * @param {HTMLTextAreaElement} editorEl - textarea 要素
  * @param {function(string): void} onContentChange - テキスト変更時のコールバック
