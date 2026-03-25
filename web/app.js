@@ -62,12 +62,18 @@ async function _renderMermaidDiagrams(previewEl) {
   await Promise.all(
     Array.from(mermaidEls).map(async (el) => {
       const code = el.getAttribute('data-code');
+      const id = `mermaid-diagram-${_mermaidIdCounter++}`;
       try {
-        const { svg } = await globalThis.mermaid.render(`mermaid-diagram-${_mermaidIdCounter++}`, code);
+        const { svg } = await globalThis.mermaid.render(id, code);
         el.setAttribute('data-original-code', code); // テーマ再レンダリング用に保存
         el.innerHTML = svg;
         el.removeAttribute('data-code');
       } catch (err) {
+        // Mermaid がエラー時に document に挿入する残滓要素を削除（native.html との整合）
+        [id, `d${id}`].forEach(elId => {
+          const stale = document.getElementById(elId);
+          if (stale) stale.remove();
+        });
         const errPre = document.createElement('pre');
         errPre.className = 'mermaid-error';
         errPre.textContent = err.message || 'Mermaid レンダリングエラー';
