@@ -22,7 +22,7 @@ if (themeToggleBtn) {
   themeToggleBtn.addEventListener('click', () => {
     const next = toggleTheme(getTheme() || 'dark');
     // Mermaid ダイアグラムを現在のテーマで再レンダリング
-    _rerenderMermaidDiagrams(previewEl, next);
+    _rerenderMermaidDiagrams(previewEl);
   });
 }
 
@@ -34,9 +34,8 @@ hljs.configure({ ignoreUnescapedHTML: true });
  * テーマ変更時に既存 Mermaid ダイアグラムを再レンダリングする。
  * mermaid.initialize() はテーマ変更済みなので、data-code を復元して再実行する。
  * @param {HTMLElement} previewEl
- * @param {'dark'|'light'} _theme 現在のテーマ（将来の拡張用）
  */
-async function _rerenderMermaidDiagrams(previewEl, _theme) {
+async function _rerenderMermaidDiagrams(previewEl) {
   if (!globalThis.mermaid) return;
   // SVG をリセットして data-code を復元（innerHTML から取得不可のため span に保存済みコードを利用）
   const svgEls = previewEl.querySelectorAll('.mermaid svg');

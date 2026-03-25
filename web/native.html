@@ -406,6 +406,11 @@ pre code.hljs { background: none; padding: 0; }
 
   // Issue #30 + #32: DOMContentLoaded で mermaid 初期化 + 残りのペンディング処理
   // テーマ初期化 (Issue #62)
+  // NOTE: 以下の _applyNativeTheme / _initNativeTheme は web/theme.js と同等のロジックを
+  // インラインで実装している。これは意図的な重複であり、アーキテクチャ上の制約による。
+  // native.html は WKWebView の file:// プロトコルで読み込まれるため、ES Modules の
+  // import 文が使用できない。そのため theme.js を直接 import する代替手段がない。
+  // この重複の解消については Issue #87 で追跡する（将来の WebView 改善時に対応予定）。
   var THEME_KEY = 'moonscribe:theme';
   function _applyNativeTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
