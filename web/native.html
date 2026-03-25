@@ -448,6 +448,31 @@ pre code.hljs { background: none; padding: 0; }
     _renderMermaidDiagrams();
   }, 150);
   document.getElementById('editor').addEventListener('input', debouncedPreview);
+
+  // Issue #61: スクロール同期（エディタ ↔ プレビュー双方向）
+  (function() {
+    var editorEl = document.getElementById('editor');
+    var previewEl = document.getElementById('preview');
+    var isSyncing = false;
+    function syncScroll(source, target) {
+      var scrollable = source.scrollHeight - source.clientHeight;
+      if (scrollable <= 0) return;
+      var ratio = source.scrollTop / scrollable;
+      target.scrollTop = ratio * (target.scrollHeight - target.clientHeight);
+    }
+    editorEl.addEventListener('scroll', function() {
+      if (isSyncing) return;
+      isSyncing = true;
+      syncScroll(editorEl, previewEl);
+      requestAnimationFrame(function() { isSyncing = false; });
+    });
+    previewEl.addEventListener('scroll', function() {
+      if (isSyncing) return;
+      isSyncing = true;
+      syncScroll(previewEl, editorEl);
+      requestAnimationFrame(function() { isSyncing = false; });
+    });
+  })();
 })();
 </script>
 </body>
