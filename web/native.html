@@ -450,6 +450,9 @@ pre code.hljs { background: none; padding: 0; }
   document.getElementById('editor').addEventListener('input', debouncedPreview);
 
   // Issue #61: スクロール同期（エディタ ↔ プレビュー双方向）
+  // NOTE: web/editor.js の initScrollSync と同等のロジック。
+  // native.html は ES module を読み込めないため意図的に inline 実装している。
+  // 将来の統合・廃止については Issue #85 を参照。
   (function() {
     var editorEl = document.getElementById('editor');
     var previewEl = document.getElementById('preview');
