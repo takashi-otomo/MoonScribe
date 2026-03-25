@@ -4,13 +4,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MoonScribe</title>
+  <!-- FOUC防止: CSS 適用前に data-theme を設定 (Issue #62) -->
+  <script>
+    (function() {
+      var saved;
+      try { saved = localStorage.getItem('moonscribe:theme'); } catch(e) {}
+      var theme = (saved === 'dark' || saved === 'light') ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
   <!-- highlight.js テーマ CSS (Issue #60) — styles.css より先に読み込み、styles.css で上書き可能にする -->
   <link rel="stylesheet" href="vendor/highlight.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <textarea id="editor" aria-label="Markdown エディタ" placeholder="Markdown を入力..."></textarea>
-  <div id="preview" role="complementary" aria-label="プレビュー"></div>
+  <!-- ツールバー (Issue #62) -->
+  <div id="toolbar" role="toolbar" aria-label="ツールバー">
+    <button id="theme-toggle" aria-label="テーマを切り替える" aria-pressed="false" title="ダーク/ライトモード切り替え">🌙</button>
+  </div>
+  <!-- メインペイン -->
+  <div id="pane">
+    <textarea id="editor" aria-label="Markdown エディタ" placeholder="Markdown を入力..."></textarea>
+    <div id="preview" role="complementary" aria-label="プレビュー"></div>
+  </div>
   <div id="toast-container"></div>
   <!-- Mermaid ダイアグラムレンダリング (Issue #59) - defer: HTML パースをブロックしない -->
   <script defer src="vendor/mermaid.min.js"></script>

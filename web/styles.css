@@ -10,20 +10,102 @@ body {
   overflow: hidden;
 }
 
+/* ── テーマ変数 (Issue #62) ─────────────────────────── */
+
+:root,
+[data-theme="dark"] {
+  --bg-base: #1e1e1e;
+  --bg-code: #2d2d2d;
+  --bg-mermaid: #2d2d2d;
+  --bg-mermaid-error: #3d2020;
+  --text-primary: #d4d4d4;
+  --text-heading: #e0e0e0;
+  --text-muted: #999;
+  --text-mermaid-error: #ff8080;
+  --border-editor: #333;
+  --border-mermaid-error: #7a3030;
+  --border-blockquote: #555;
+  --link-color: #6ab0f5;
+  --toast-bg: #388e3c;
+  --toast-error-bg: #c62828;
+  --toast-text: #ffffff;
+}
+
+[data-theme="light"] {
+  --bg-base: #ffffff;
+  --bg-code: #f0f0f0;
+  --bg-mermaid: #f6f8fa;
+  --bg-mermaid-error: #fff0f0;
+  --text-primary: #1f2328;
+  --text-heading: #0d1117;
+  --text-muted: #57606a;
+  --text-mermaid-error: #cf222e;
+  --border-editor: #d0d7de;
+  --border-mermaid-error: #f5c6c6;
+  --border-blockquote: #d0d7de;
+  --link-color: #0969da;
+  --toast-bg: #2e7d32;
+  --toast-error-bg: #b71c1c;
+  --toast-text: #ffffff;
+}
+
+/* ── レイアウト ──────────────────────────────────────── */
+
 body {
   display: flex;
+  flex-direction: column;
   font-family: 'Courier New', monospace;
-  background: #1e1e1e;
-  color: #d4d4d4;
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+
+/* ── ツールバー (Issue #62) ─────────────────────────── */
+
+#toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-editor);
+  flex-shrink: 0;
+}
+
+#theme-toggle {
+  background: none;
+  border: 1px solid var(--border-editor);
+  border-radius: 4px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 8px;
+}
+
+#theme-toggle:hover {
+  background: var(--bg-code);
+}
+
+#theme-toggle:focus-visible {
+  outline: 2px solid var(--link-color);
+  outline-offset: 2px;
+}
+
+/* ── メインペイン ────────────────────────────────────── */
+
+#pane {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
 }
 
 #editor {
   flex: 1;
   padding: 1rem;
-  background: #1e1e1e;
-  color: #d4d4d4;
+  background: var(--bg-base);
+  color: var(--text-primary);
   border: none;
-  border-right: 1px solid #333;
+  border-right: 1px solid var(--border-editor);
   outline: none;
   resize: none;
   font-size: 14px;
@@ -35,7 +117,7 @@ body {
   flex: 1;
   padding: 1rem;
   overflow-y: auto;
-  background: #1e1e1e;
+  background: var(--bg-base);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   line-height: 1.8;
   font-size: 15px;
@@ -46,7 +128,7 @@ body {
 #preview h3 {
   margin-top: 1.5rem;
   margin-bottom: 0.5rem;
-  color: #e0e0e0;
+  color: var(--text-heading);
 }
 
 #preview p {
@@ -54,7 +136,7 @@ body {
 }
 
 #preview code {
-  background: #2d2d2d;
+  background: var(--bg-code);
   padding: 0.1em 0.3em;
   border-radius: 3px;
   font-family: 'Courier New', monospace;
@@ -62,7 +144,7 @@ body {
 }
 
 #preview pre {
-  background: #2d2d2d;
+  background: var(--bg-code);
   padding: 1rem;
   border-radius: 4px;
   overflow-x: auto;
@@ -83,19 +165,64 @@ body {
 }
 
 #preview blockquote {
-  border-left: 3px solid #555;
+  border-left: 3px solid var(--border-blockquote);
   padding-left: 1rem;
-  color: #999;
+  color: var(--text-muted);
   margin-bottom: 1rem;
 }
 
 #preview a {
-  color: #6ab0f5;
+  color: var(--link-color);
 }
 
-/* Mermaid ダイアグラム (Issue #59) */
+/* ── Highlight.js テーマ上書き (Issue #62) ──────────── */
+
+/* ダーク: vendor/highlight.min.css (GitHub Dark) をそのまま使用 */
+[data-theme="light"] .hljs {
+  color: #24292e;
+  background: var(--bg-code);
+}
+
+[data-theme="light"] .hljs-comment,
+[data-theme="light"] .hljs-punctuation {
+  color: #6a737d;
+}
+
+[data-theme="light"] .hljs-keyword,
+[data-theme="light"] .hljs-selector-tag {
+  color: #d73a49;
+}
+
+[data-theme="light"] .hljs-string,
+[data-theme="light"] .hljs-attr {
+  color: #032f62;
+}
+
+[data-theme="light"] .hljs-number,
+[data-theme="light"] .hljs-literal {
+  color: #005cc5;
+}
+
+[data-theme="light"] .hljs-title,
+[data-theme="light"] .hljs-section,
+[data-theme="light"] .hljs-name {
+  color: #6f42c1;
+}
+
+[data-theme="light"] .hljs-built_in,
+[data-theme="light"] .hljs-type {
+  color: #e36209;
+}
+
+[data-theme="light"] .hljs-variable,
+[data-theme="light"] .hljs-template-variable {
+  color: #24292e;
+}
+
+/* ── Mermaid ダイアグラム (Issue #59) ───────────────── */
+
 #preview .mermaid {
-  background: #2d2d2d;
+  background: var(--bg-mermaid);
   border-radius: 4px;
   padding: 1rem;
   margin-bottom: 1rem;
@@ -110,9 +237,9 @@ body {
 }
 
 #preview .mermaid-error {
-  background: #3d2020;
-  border: 1px solid #7a3030;
-  color: #ff8080;
+  background: var(--bg-mermaid-error);
+  border: 1px solid var(--border-mermaid-error);
+  color: var(--text-mermaid-error);
   padding: 1rem;
   border-radius: 4px;
   margin-bottom: 1rem;
@@ -122,7 +249,8 @@ body {
   overflow-x: auto;
 }
 
-/* Toast notifications (Issue #7) */
+/* ── Toast notifications (Issue #7) ────────────────── */
+
 #toast-container {
   position: fixed;
   bottom: 20px;
@@ -132,8 +260,8 @@ body {
 }
 
 .toast {
-  background: #4caf50;
-  color: #fff;
+  background: var(--toast-bg);
+  color: var(--toast-text);
   padding: 10px 16px;
   border-radius: 4px;
   margin-bottom: 8px;
@@ -146,7 +274,7 @@ body {
 }
 
 .toast.toast-error {
-  background: #e53935;
+  background: var(--toast-error-bg);
 }
 
 @keyframes toast-in {

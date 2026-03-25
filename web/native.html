@@ -8,24 +8,48 @@
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
-body { display: flex; font-family: 'Courier New', monospace; background: #1e1e1e; color: #d4d4d4; }
-#editor { flex: 1; padding: 1rem; background: #1e1e1e; color: #d4d4d4; border: none; border-right: 1px solid #333; outline: none; resize: none; font-size: 14px; line-height: 1.6; overflow-y: auto; }
-#preview { flex: 1; padding: 1rem; overflow-y: auto; background: #1e1e1e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.8; font-size: 15px; }
-#preview h1, #preview h2, #preview h3 { margin-top: 1.5rem; margin-bottom: 0.5rem; color: #e0e0e0; }
+/* テーマ変数 (Issue #62) */
+:root, [data-theme="dark"] {
+  --bg-base: #1e1e1e; --bg-code: #2d2d2d; --text-primary: #d4d4d4; --text-heading: #e0e0e0;
+  --text-muted: #999; --border-editor: #333; --border-blockquote: #555; --link-color: #6ab0f5;
+  --bg-mermaid-err: #2d2d2d; --text-mermaid-err: #f48771;
+}
+[data-theme="light"] {
+  --bg-base: #ffffff; --bg-code: #f0f0f0; --text-primary: #1f2328; --text-heading: #0d1117;
+  --text-muted: #57606a; --border-editor: #d0d7de; --border-blockquote: #d0d7de; --link-color: #0969da;
+  --bg-mermaid-err: #fff0f0; --text-mermaid-err: #cf222e;
+}
+body { display: flex; flex-direction: column; font-family: 'Courier New', monospace; background: var(--bg-base); color: var(--text-primary); }
+/* ツールバー (Issue #62) */
+#toolbar { display: flex; align-items: center; justify-content: flex-end; padding: 4px 8px; background: var(--bg-base); border-bottom: 1px solid var(--border-editor); flex-shrink: 0; }
+#theme-toggle { background: none; border: 1px solid var(--border-editor); border-radius: 4px; color: var(--text-primary); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px 8px; }
+#theme-toggle:focus-visible { outline: 2px solid var(--link-color); outline-offset: 2px; }
+#pane { display: flex; flex: 1; overflow: hidden; }
+#editor { flex: 1; padding: 1rem; background: var(--bg-base); color: var(--text-primary); border: none; border-right: 1px solid var(--border-editor); outline: none; resize: none; font-size: 14px; line-height: 1.6; overflow-y: auto; }
+#preview { flex: 1; padding: 1rem; overflow-y: auto; background: var(--bg-base); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.8; font-size: 15px; }
+#preview h1, #preview h2, #preview h3 { margin-top: 1.5rem; margin-bottom: 0.5rem; color: var(--text-heading); }
 #preview p { margin-bottom: 1rem; }
-#preview code { background: #2d2d2d; padding: 0.1em 0.3em; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 0.9em; }
-#preview pre { background: #2d2d2d; padding: 1rem; border-radius: 4px; overflow-x: auto; margin-bottom: 1rem; white-space: pre-wrap; word-wrap: break-word; }
+#preview code { background: var(--bg-code); padding: 0.1em 0.3em; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 0.9em; }
+#preview pre { background: var(--bg-code); padding: 1rem; border-radius: 4px; overflow-x: auto; margin-bottom: 1rem; white-space: pre-wrap; word-wrap: break-word; }
 #preview pre code { background: none; padding: 0; }
 #preview ul, #preview ol { margin-left: 1.5rem; margin-bottom: 1rem; }
-#preview blockquote { border-left: 3px solid #555; padding-left: 1rem; color: #999; margin-bottom: 1rem; }
-#preview a { color: #6ab0f5; }
+#preview blockquote { border-left: 3px solid var(--border-blockquote); padding-left: 1rem; color: var(--text-muted); margin-bottom: 1rem; }
+#preview a { color: var(--link-color); }
 #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; pointer-events: none; }
 .toast { background: #4caf50; color: #fff; padding: 10px 16px; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4); font-family: -apple-system, sans-serif; font-size: 13px; opacity: 0; animation: toast-in .2s ease forwards; pointer-events: auto; }
 .toast.toast-error { background: #e53935; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.mermaid-error { color: #f48771; background: #2d2d2d; padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }
-/* highlight.js テーマ (Issue #60) — hljs 背景を透過させ pre の背景 #2d2d2d を使う */
+.mermaid-error { color: var(--text-mermaid-err); background: var(--bg-mermaid-err); padding: 0.5rem; border-radius: 4px; font-size: 0.85em; margin-bottom: 1rem; }
+/* highlight.js テーマ (Issue #60) — hljs 背景を透過させ pre の背景色を使う */
 pre code.hljs { background: none; padding: 0; }
+/* highlight.js ライトテーマ上書き (Issue #62) */
+[data-theme="light"] .hljs { color: #24292e; background: var(--bg-code); }
+[data-theme="light"] .hljs-keyword, [data-theme="light"] .hljs-selector-tag { color: #d73a49; }
+[data-theme="light"] .hljs-string, [data-theme="light"] .hljs-attr { color: #032f62; }
+[data-theme="light"] .hljs-comment { color: #6a737d; }
+[data-theme="light"] .hljs-number, [data-theme="light"] .hljs-literal { color: #005cc5; }
+[data-theme="light"] .hljs-title, [data-theme="light"] .hljs-section { color: #6f42c1; }
+[data-theme="light"] .hljs-built_in, [data-theme="light"] .hljs-type { color: #e36209; }
 </style>
 <!-- Issue #60: highlight.js IIFE ビルド。var hljs がトップレベルで宣言されるため window.hljs に相当。
      Issue #78 の mermaid.min.js と同じ defer パターン。 -->
@@ -36,8 +60,13 @@ pre code.hljs { background: none; padding: 0; }
 <script defer src="vendor/mermaid.min.js"></script>
 </head>
 <body>
-<textarea id="editor" aria-label="Markdown エディタ" placeholder="Markdown を入力..."></textarea>
-<div id="preview" role="complementary" aria-label="プレビュー"></div>
+<div id="toolbar" role="toolbar" aria-label="ツールバー">
+  <button id="theme-toggle" aria-label="テーマを切り替える" aria-pressed="false" title="ダーク/ライトモード切り替え">🌙</button>
+</div>
+<div id="pane">
+  <textarea id="editor" aria-label="Markdown エディタ" placeholder="Markdown を入力..."></textarea>
+  <div id="preview" role="complementary" aria-label="プレビュー"></div>
+</div>
 <div id="toast-container"></div>
 <script>
 (function() {
@@ -376,11 +405,47 @@ pre code.hljs { background: none; padding: 0; }
   })();
 
   // Issue #30 + #32: DOMContentLoaded で mermaid 初期化 + 残りのペンディング処理
+  // テーマ初期化 (Issue #62)
+  var THEME_KEY = 'moonscribe:theme';
+  function _applyNativeTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    var btn = document.getElementById('theme-toggle');
+    if (btn) {
+      btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+      btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+      btn.setAttribute('aria-label', theme === 'dark' ? 'ライトモードに切り替える' : 'ダークモードに切り替える');
+    }
+    if (globalThis.mermaid) {
+      globalThis.mermaid.initialize({ startOnLoad: false, theme: theme, securityLevel: 'strict' });
+    }
+  }
+  function _initNativeTheme() {
+    var saved;
+    try { saved = localStorage.getItem(THEME_KEY); } catch(e) {}
+    var theme = (saved === 'dark' || saved === 'light') ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    _applyNativeTheme(theme);
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+        var manual; try { manual = localStorage.getItem(THEME_KEY); } catch(ex) {}
+        if (!manual) { _applyNativeTheme(e.matches ? 'dark' : 'light'); }
+      });
+    }
+  }
+  _initNativeTheme();
+  document.getElementById('theme-toggle').addEventListener('click', function() {
+    var current = document.documentElement.getAttribute('data-theme') || 'dark';
+    var next = current === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch(e) {}
+    _applyNativeTheme(next);
+  });
+
   document.addEventListener('DOMContentLoaded', function() {
     // Issue #78: defer スクリプトは DOMContentLoaded 前に完了しているため、
     // ここで mermaid を初期化する（mermaid.min.js は既にロード済み）
+    var _currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     if (globalThis.mermaid) {
-      globalThis.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
+      globalThis.mermaid.initialize({ startOnLoad: false, theme: _currentTheme, securityLevel: 'strict' });
     }
     // Issue #60: hljs 初期化（highlight.iife.min.js も defer で DOMContentLoaded 前にロード済み）
     if (window.hljs) {
